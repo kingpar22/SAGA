@@ -20,4 +20,4 @@ frontend/.env
 .vscode/
 
 # Logs
-npm-debug.log*  
+npm-debug.log*      
