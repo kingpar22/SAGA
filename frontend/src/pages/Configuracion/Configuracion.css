@@ -1,0 +1,203 @@
+/* Secciones reutilizables de configuración: añadir al final de Styles/global.css */
+.saga-company-page {
+  display: grid;
+  gap: 18px;
+  padding-bottom: 20px;
+}
+.saga-company-hero {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 24px 28px;
+  background: linear-gradient(
+    115deg,
+    var(--saga-bg-card),
+    var(--saga-primary-soft)
+  );
+}
+.saga-company-hero-icon {
+  flex: 0 0 58px;
+  width: 58px;
+  height: 58px;
+  display: grid;
+  place-items: center;
+  border-radius: 17px;
+  background: var(--saga-primary-soft);
+  color: var(--saga-primary);
+  font-size: 24px;
+}
+.saga-company-hero-text {
+  flex: 1;
+  min-width: 0;
+}
+.saga-company-eyebrow {
+  color: var(--saga-primary);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.4px;
+  margin-bottom: 5px;
+}
+.saga-company-hero h2 {
+  font-size: 21px;
+  line-height: 1.3;
+  margin: 0 0 5px;
+}
+.saga-company-hero p,
+.saga-company-section-head p,
+.saga-company-logo-info p {
+  color: var(--saga-text-secondary);
+  font-size: 12px;
+  line-height: 1.6;
+  margin: 0;
+}
+.saga-company-status {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid #bbf7d0;
+  border-radius: 30px;
+  background: #f0fdf4;
+  color: #15803d;
+  padding: 7px 12px;
+  font-size: 11px;
+  font-weight: 700;
+}
+.saga-company-panel {
+  padding: 24px 28px;
+}
+.saga-company-section-head {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  margin-bottom: 23px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--saga-border);
+}
+.saga-company-section-icon {
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--saga-primary-soft);
+  color: var(--saga-primary);
+  font-size: 17px;
+}
+.saga-company-section-head h3 {
+  margin: 0 0 4px;
+  font-size: 15px;
+  font-weight: 750;
+}
+.saga-company-panel .saga-form-row {
+  gap: 8px 20px;
+}
+.saga-company-panel .saga-form-group label {
+  font-size: 12px;
+}
+.saga-company-logo-layout {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+.saga-company-logo-preview {
+  flex: 0 0 160px;
+  width: 160px;
+  height: 120px;
+  display: grid;
+  place-items: center;
+  border: 1px dashed var(--saga-border-input);
+  border-radius: 14px;
+  background: var(--saga-bg-muted);
+  overflow: hidden;
+  padding: 12px;
+}
+.saga-company-logo-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.saga-company-logo-empty {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  color: var(--saga-text-muted);
+  font-size: 12px;
+}
+.saga-company-logo-empty i {
+  font-size: 28px;
+}
+.saga-company-logo-info {
+  flex: 1;
+  min-width: 0;
+}
+.saga-company-logo-info strong {
+  display: block;
+  margin-bottom: 5px;
+  font-size: 14px;
+}
+.saga-company-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-top: 14px;
+}
+.saga-company-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  padding: 12px 2px 0;
+}
+.saga-company-footer .saga-company-actions {
+  margin-top: 0;
+}
+.saga-company-footer-note {
+  color: var(--saga-text-muted);
+  font-size: 12px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.saga-company-loading {
+  padding: 28px;
+}
+@media (max-width: 760px) {
+  .saga-company-hero,
+  .saga-company-panel {
+    padding: 18px;
+  }
+  .saga-company-hero {
+    flex-wrap: wrap;
+  }
+  .saga-company-status {
+    margin-left: 0;
+  }
+  .saga-company-logo-layout {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .saga-company-footer {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .saga-company-footer .saga-company-actions {
+    justify-content: stretch;
+  }
+}
+@media (max-width: 420px) {
+  .saga-company-hero-icon {
+    width: 46px;
+    height: 46px;
+    flex-basis: 46px;
+  }
+  .saga-company-hero h2 {
+    font-size: 18px;
+  }
+  .saga-company-logo-preview {
+    width: 100%;
+  }
+}

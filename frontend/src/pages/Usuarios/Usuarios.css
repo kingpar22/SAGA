@@ -1,0 +1,1392 @@
+/* ==========================================
+   PÁGINA USUARIOS
+========================================== */
+.usuarios-page {
+    width: 100%;
+    min-height: 100%;
+    padding: 24px;
+    box-sizing: border-box;
+    background: #f5f7fb;
+}
+/* ==========================================
+   ENCABEZADO
+========================================== */
+.usuarios-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    margin-bottom: 24px;
+}
+.usuarios-header h1 {
+    margin: 0 0 6px;
+    font-size: 26px;
+    font-weight: 700;
+    color: #111827;
+}
+.usuarios-header p {
+    margin: 0;
+    color: #6b7280;
+    font-size: 14px;
+}
+/* ==========================================
+   TARJETA PRINCIPAL
+========================================== */
+.usuarios-card {
+    width: 100%;
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.04);
+}
+/* ==========================================
+   CONTROLES
+========================================== */
+.usuarios-controles {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    padding: 18px 20px;
+    border-bottom: 1px solid #e5e7eb;
+}
+.usuarios-buscador span {
+    flex-shrink: 0;
+}
+.usuarios-registros {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #6b7280;
+    font-size: 13px;
+}
+.usuarios-registros select {
+    height: 38px;
+    padding: 0 8px;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #111827;
+    outline: none;
+}
+/* ==========================================
+   ERROR GENERAL
+========================================== */
+.usuarios-error {
+    margin: 16px 20px 0;
+    padding: 12px 14px;
+    border: 1px solid #fecaca;
+    border-radius: 9px;
+    background: #fef2f2;
+    color: #b91c1c;
+    font-size: 14px;
+}
+/* ==========================================
+   TABLA
+========================================== */
+.usuarios-tabla-wrapper {
+    width: 100%;
+    overflow-x: auto;
+}
+.usuarios-tabla {
+    width: 100%;
+    min-width: 1050px;
+    border-collapse: collapse;
+}
+.usuarios-tabla th,
+.usuarios-tabla td {
+    padding: 14px 16px;
+    text-align: left;
+    border-bottom: 1px solid #eef0f3;
+    vertical-align: middle;
+}
+.usuarios-tabla th {
+    background: #f9fafb;
+    color: #4b5563;
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+.usuarios-tabla td {
+    color: #374151;
+    font-size: 13px;
+}
+.usuarios-tabla tbody tr {
+    transition: background 0.15s ease;
+}
+.usuarios-tabla tbody tr:hover {
+    background: #fafafa;
+}
+.usuarios-tabla-mensaje {
+    padding: 35px !important;
+    text-align: center !important;
+    color: #6b7280 !important;
+}
+/* ==========================================
+   USUARIO EN TABLA
+========================================== */
+.usuario-nombre-tabla {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.usuario-avatar {
+    width: 35px;
+    height: 35px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: #111827;
+    color: #ffffff;
+    font-weight: 700;
+    font-size: 14px;
+}
+.usuario-nombre-tabla span {
+    font-weight: 600;
+    color: #111827;
+}
+.usuario-rol {
+    display: inline-flex;
+    align-items: center;
+    padding: 5px 9px;
+    border-radius: 20px;
+    background: #eef2ff;
+    color: #4338ca;
+    font-size: 11px;
+    font-weight: 700;
+}
+/* ==========================================
+   ESTADOS
+========================================== */
+.usuario-estado {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 72px;
+    padding: 5px 9px;
+    border-radius: 20px;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+}
+.usuario-estado.activo {
+    background: #dcfce7;
+    color: #166534;
+}
+.usuario-estado.inactivo {
+    background: #f3f4f6;
+    color: #4b5563;
+}
+.usuario-estado.bloqueado {
+    background: #fee2e2;
+    color: #991b1b;
+}
+/* ==========================================
+   ACCIONES DE TABLA
+========================================== */
+.usuarios-acciones {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: nowrap;
+}
+/* ==========================================
+   PAGINACIÓN
+========================================== */
+.usuarios-paginacion {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+    padding: 16px 20px;
+}
+.usuarios-paginacion-info {
+    color: #6b7280;
+    font-size: 13px;
+}
+.usuarios-paginacion-botones {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.usuarios-paginacion-botones span {
+    color: #4b5563;
+    font-size: 13px;
+}
+.usuarios-paginacion-botones button {
+    width: 34px;
+    height: 34px;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #111827;
+    cursor: pointer;
+    font-size: 18px;
+}
+.usuarios-paginacion-botones button:hover:not(:disabled) {
+    background: #f3f4f6;
+}
+.usuarios-paginacion-botones button:disabled {
+    cursor: not-allowed;
+    opacity: 0.4;
+}
+/* ==========================================
+   AVISOS
+========================================== */
+.usuario-aviso {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    z-index: 5000;
+    max-width: min(420px, calc(100vw - 40px));
+    padding: 13px 17px;
+    border-radius: 10px;
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 600;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+}
+.usuario-aviso.exito {
+    background: #15803d;
+}
+.usuario-aviso.error {
+    background: #b91c1c;
+}
+/* ==========================================
+   OVERLAY MODALES
+========================================== */
+.usuario-modal-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 3000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(15, 23, 42, 0.55);
+    backdrop-filter: blur(2px);
+    overflow-y: auto;
+}
+/* ==========================================
+   MODAL GENERAL
+========================================== */
+.usuario-modal {
+    width: min(100%, 620px);
+    max-height: calc(100vh - 40px);
+    overflow-y: auto;
+    border-radius: 16px;
+    background: #ffffff;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.22);
+}
+.usuario-modal-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 20px 22px;
+    border-bottom: 1px solid #e5e7eb;
+}
+.usuario-modal-header h2 {
+    margin: 0 0 5px;
+    color: #111827;
+    font-size: 20px;
+}
+.usuario-modal-header p {
+    margin: 0;
+    color: #6b7280;
+    font-size: 13px;
+}
+/* ==========================================
+   FORMULARIOS
+========================================== */
+.usuario-form {
+    padding: 22px;
+}
+.usuario-form-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 15px;
+}
+.usuario-form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    margin-bottom: 16px;
+}
+.usuario-form-group label {
+    color: #374151;
+    font-size: 13px;
+    font-weight: 700;
+}
+.usuario-form-group input,
+.usuario-form-group select,
+.usuario-form-group textarea {
+    width: 100%;
+    box-sizing: border-box;
+    border: 1px solid #d1d5db;
+    border-radius: 9px;
+    background: #ffffff;
+    color: #111827;
+    outline: none;
+    font-family: inherit;
+    font-size: 14px;
+    transition:
+        border-color 0.15s ease,
+        box-shadow 0.15s ease;
+}
+.usuario-form-group input,
+.usuario-form-group select {
+    height: 42px;
+    padding: 0 11px;
+}
+.usuario-form-group textarea {
+    min-height: 85px;
+    padding: 10px 11px;
+    resize: vertical;
+}
+.usuario-form-group input:focus,
+.usuario-form-group select:focus,
+.usuario-form-group textarea:focus {
+    border-color: #6366f1;
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
+}
+.usuario-form-group input:disabled,
+.usuario-form-group select:disabled,
+.usuario-form-group textarea:disabled {
+    background: #f3f4f6;
+    cursor: not-allowed;
+}
+.usuario-form-group small {
+    color: #9ca3af;
+    font-size: 11px;
+}
+/* ==========================================
+   CONTRASEÑA
+========================================== */
+.usuario-password {
+    display: flex;
+    align-items: stretch;
+}
+.usuario-password input {
+    flex: 1;
+    border-radius: 9px 0 0 9px;
+}
+.usuario-password button {
+    padding: 0 13px;
+    border: 1px solid #d1d5db;
+    border-left: none;
+    border-radius: 0 9px 9px 0;
+    background: #f9fafb;
+    color: #374151;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 600;
+}
+.usuario-password button:hover {
+    background: #f3f4f6;
+}
+/* ==========================================
+   ERROR DE FORMULARIO
+========================================== */
+.usuario-form-error {
+    margin: 12px 0;
+    padding: 11px 13px;
+    border: 1px solid #fecaca;
+    border-radius: 9px;
+    background: #fef2f2;
+    color: #b91c1c;
+    font-size: 13px;
+}
+/* ==========================================
+   BOTONES DE MODAL
+========================================== */
+.usuario-modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 16px 22px;
+    border-top: 1px solid #e5e7eb;
+}
+.usuario-form .usuario-modal-actions {
+    margin: 20px -22px -22px;
+}
+/* ==========================================
+   MODAL VER USUARIO
+========================================== */
+.usuario-modal-ver {
+    width: min(100%, 570px);
+}
+.usuario-ver-contenido {
+    padding: 24px;
+    text-align: center;
+}
+.usuario-ver-avatar {
+    width: 70px;
+    height: 70px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 12px;
+    border-radius: 50%;
+    background: #111827;
+    color: #ffffff;
+    font-size: 27px;
+    font-weight: 700;
+}
+.usuario-ver-contenido h3 {
+    margin: 0;
+    color: #111827;
+    font-size: 20px;
+}
+.usuario-ver-username {
+    display: block;
+    margin-top: 4px;
+    color: #6b7280;
+    font-size: 13px;
+}
+.usuario-ver-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 24px;
+    text-align: left;
+}
+.usuario-ver-grid > div {
+    padding: 13px;
+    border: 1px solid #e5e7eb;
+    border-radius: 10px;
+    background: #f9fafb;
+}
+.usuario-ver-grid span {
+    display: block;
+    margin-bottom: 5px;
+    color: #6b7280;
+    font-size: 11px;
+}
+.usuario-ver-grid strong {
+    display: block;
+    color: #111827;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+/* ==========================================
+   MODAL ESTADO
+========================================== */
+.modal-estado {
+    width: min(100%, 440px);
+    padding: 28px;
+    border-radius: 16px;
+    background: #ffffff;
+    text-align: center;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.22);
+}
+.modal-estado-icono {
+    width: 60px;
+    height: 60px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 16px;
+    border-radius: 50%;
+    font-size: 25px;
+    font-weight: 800;
+}
+.modal-estado-icono.desactivar {
+    background: #fee2e2;
+    color: #b91c1c;
+}
+.modal-estado-icono.activar {
+    background: #dcfce7;
+    color: #15803d;
+}
+.modal-estado h2 {
+    margin: 0 0 10px;
+    color: #111827;
+    font-size: 21px;
+}
+.modal-estado > p {
+    margin: 0;
+    color: #6b7280;
+    font-size: 14px;
+    line-height: 1.6;
+}
+.modal-estado-advertencia,
+.modal-estado-informacion,
+.modal-estado-error {
+    margin-top: 17px;
+    padding: 11px 13px;
+    border-radius: 9px;
+    font-size: 12px;
+    line-height: 1.5;
+}
+.modal-estado-advertencia {
+    border: 1px solid #fde68a;
+    background: #fffbeb;
+    color: #92400e;
+}
+.modal-estado-informacion {
+    border: 1px solid #bbf7d0;
+    background: #f0fdf4;
+    color: #166534;
+}
+.modal-estado-error {
+    border: 1px solid #fecaca;
+    background: #fef2f2;
+    color: #b91c1c;
+}
+.modal-estado-acciones {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    margin-top: 22px;
+}
+/* ==========================================
+   ACCESOS ESPECIALES - MODAL PRINCIPAL
+========================================== */
+.modal-accesos-especiales {
+    width: min(100%, 900px);
+    max-height: calc(100vh - 40px);
+    overflow-y: auto;
+    border-radius: 16px;
+    background: #ffffff;
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.24);
+}
+/* ==========================================
+   INFORMACIÓN DEL USUARIO
+========================================== */
+.accesos-usuario-info {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    padding: 18px 22px;
+    background: #f9fafb;
+    border-bottom: 1px solid #e5e7eb;
+}
+.accesos-usuario-info > div {
+    min-width: 0;
+}
+.accesos-usuario-info span {
+    display: block;
+    margin-bottom: 4px;
+    color: #6b7280;
+    font-size: 11px;
+    font-weight: 600;
+}
+.accesos-usuario-info strong {
+    display: block;
+    color: #111827;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+/* ==========================================
+   PROTECCIÓN SUPERADMIN
+========================================== */
+.accesos-protegido {
+    margin: 18px 22px;
+    padding: 12px 14px;
+    border: 1px solid #fde68a;
+    border-radius: 10px;
+    background: #fffbeb;
+    color: #92400e;
+    font-size: 13px;
+    line-height: 1.5;
+}
+/* ==========================================
+   TOOLBAR ACCESOS
+========================================== */
+.accesos-toolbar {
+    display: flex;
+    justify-content: flex-end;
+    padding: 18px 22px 0;
+}
+/* ==========================================
+   FORMULARIO NUEVO ACCESO
+========================================== */
+.acceso-formulario {
+    margin: 18px 22px;
+    padding: 18px;
+    border: 1px solid #c7d2fe;
+    border-radius: 12px;
+    background: #f8faff;
+}
+.acceso-formulario h3 {
+    margin: 0 0 18px;
+    color: #111827;
+    font-size: 16px;
+}
+.acceso-formulario-acciones {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 8px;
+}
+/* ==========================================
+   CABECERA DEL HISTORIAL
+========================================== */
+.accesos-historial-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+    padding: 20px 22px 14px;
+}
+.accesos-historial-header h3 {
+    margin: 0 0 4px;
+    color: #111827;
+    font-size: 16px;
+}
+.accesos-historial-header p {
+    margin: 0;
+    color: #6b7280;
+    font-size: 12px;
+}
+.accesos-total {
+    min-width: 32px;
+    height: 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 9px;
+    border-radius: 20px;
+    background: #eef2ff;
+    color: #4338ca;
+    font-size: 12px;
+    font-weight: 800;
+}
+/* ==========================================
+   SIN ACCESOS
+========================================== */
+.accesos-vacio {
+    margin: 0 22px 22px;
+    padding: 30px 20px;
+    border: 1px dashed #d1d5db;
+    border-radius: 12px;
+    background: #fafafa;
+    color: #6b7280;
+    text-align: center;
+    font-size: 13px;
+}
+.accesos-vacio-icono {
+    margin-bottom: 8px;
+    font-size: 30px;
+}
+.accesos-vacio strong {
+    display: block;
+    margin-bottom: 5px;
+    color: #374151;
+    font-size: 14px;
+}
+.accesos-vacio p {
+    margin: 0;
+    line-height: 1.5;
+}
+/* ==========================================
+   LISTA DE ACCESOS
+========================================== */
+.accesos-lista {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 0 22px 22px;
+}
+/* ==========================================
+   TARJETA DE ACCESO
+========================================== */
+.acceso-item {
+    padding: 16px;
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    background: #ffffff;
+    transition:
+        border-color 0.15s ease,
+        box-shadow 0.15s ease;
+}
+.acceso-item:hover {
+    border-color: #c7d2fe;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.04);
+}
+.acceso-item-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 15px;
+}
+.acceso-item-header > div:first-child {
+    min-width: 0;
+}
+.acceso-modulo {
+    display: block;
+    margin-bottom: 5px;
+    color: #6366f1;
+    font-size: 10px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+.acceso-item h4 {
+    margin: 0 0 6px;
+    color: #111827;
+    font-size: 14px;
+    line-height: 1.4;
+}
+.acceso-item code {
+    display: inline-block;
+    max-width: 100%;
+    padding: 4px 7px;
+    border-radius: 5px;
+    background: #f3f4f6;
+    color: #4b5563;
+    font-size: 11px;
+    overflow-wrap: anywhere;
+}
+/* ==========================================
+   ETIQUETAS DE ACCESO
+========================================== */
+.acceso-etiquetas {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+}
+.acceso-estado,
+.acceso-tipo {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 5px 8px;
+    border-radius: 20px;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+}
+.acceso-estado.activo {
+    background: #dcfce7;
+    color: #166534;
+}
+.acceso-estado.programado {
+    background: #dbeafe;
+    color: #1d4ed8;
+}
+.acceso-estado.expirado {
+    background: #f3f4f6;
+    color: #4b5563;
+}
+.acceso-estado.revocado {
+    background: #fee2e2;
+    color: #991b1b;
+}
+.acceso-tipo {
+    background: #f3e8ff;
+    color: #7e22ce;
+}
+/* ==========================================
+   DETALLES DE ACCESO
+========================================== */
+.acceso-detalles {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 14px;
+}
+.acceso-detalles > div {
+    min-width: 0;
+    padding: 9px 10px;
+    border-radius: 8px;
+    background: #f9fafb;
+}
+.acceso-detalles span {
+    display: block;
+    margin-bottom: 4px;
+    color: #9ca3af;
+    font-size: 10px;
+}
+.acceso-detalles strong {
+    display: block;
+    color: #374151;
+    font-size: 11px;
+    overflow-wrap: anywhere;
+}
+/* ==========================================
+   MOTIVO DEL ACCESO
+========================================== */
+.acceso-motivo {
+    margin-top: 12px;
+    padding: 10px 12px;
+    border-left: 3px solid #c7d2fe;
+    background: #f8faff;
+}
+.acceso-motivo span {
+    display: block;
+    margin-bottom: 3px;
+    color: #6366f1;
+    font-size: 10px;
+    font-weight: 700;
+}
+.acceso-motivo p {
+    margin: 0;
+    color: #4b5563;
+    font-size: 12px;
+    line-height: 1.5;
+}
+/* ==========================================
+   INFORMACIÓN DE REVOCACIÓN
+========================================== */
+.acceso-revocacion {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 12px;
+    padding: 10px 12px;
+    border: 1px solid #fecaca;
+    border-radius: 8px;
+    background: #fef2f2;
+    color: #991b1b;
+    font-size: 11px;
+}
+.acceso-revocacion strong {
+    font-size: 11px;
+}
+.acceso-revocacion p {
+    flex-basis: 100%;
+    margin: 3px 0 0;
+    line-height: 1.5;
+}
+/* ==========================================
+   ACCIONES DE ACCESO
+========================================== */
+.acceso-item-acciones {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 13px;
+}
+/* ==========================================
+   MODAL REVOCAR ACCESO
+========================================== */
+.modal-revocacion-overlay {
+    z-index: 4000;
+}
+.modal-revocar-acceso {
+    width: min(100%, 470px);
+    max-height: calc(100vh - 40px);
+    overflow-y: auto;
+    padding: 26px;
+    border-radius: 16px;
+    background: #ffffff;
+    text-align: center;
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.25);
+}
+.modal-revocar-icono {
+    width: 58px;
+    height: 58px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 15px;
+    border-radius: 50%;
+    background: #fee2e2;
+    color: #b91c1c;
+    font-size: 25px;
+    font-weight: 800;
+}
+.modal-revocar-acceso h2 {
+    margin: 0 0 10px;
+    color: #111827;
+    font-size: 20px;
+}
+.modal-revocar-acceso > p {
+    margin: 0 0 14px;
+    color: #6b7280;
+    font-size: 13px;
+    line-height: 1.6;
+}
+.modal-revocar-codigo {
+    display: inline-block;
+    max-width: 100%;
+    margin-bottom: 18px;
+    padding: 5px 9px;
+    border-radius: 6px;
+    background: #f3f4f6;
+    color: #4b5563;
+    font-family: monospace;
+    font-size: 11px;
+    overflow-wrap: anywhere;
+}
+.modal-revocar-acceso .usuario-form-group {
+    text-align: left;
+}
+.modal-revocar-acciones {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 20px;
+}
+/* ==========================================
+   SCROLLBAR DE MODALES
+========================================== */
+.usuario-modal::-webkit-scrollbar,
+.modal-accesos-especiales::-webkit-scrollbar,
+.modal-revocar-acceso::-webkit-scrollbar {
+    width: 7px;
+}
+.usuario-modal::-webkit-scrollbar-thumb,
+.modal-accesos-especiales::-webkit-scrollbar-thumb,
+.modal-revocar-acceso::-webkit-scrollbar-thumb {
+    border-radius: 10px;
+    background: #cbd5e1;
+}
+.usuario-modal::-webkit-scrollbar-track,
+.modal-accesos-especiales::-webkit-scrollbar-track,
+.modal-revocar-acceso::-webkit-scrollbar-track {
+    background: transparent;
+}
+/* ==========================================
+   TABLET
+========================================== */
+@media (max-width: 900px) {
+    .usuarios-page {
+        padding: 18px;
+    }
+    .usuarios-header {
+        align-items: flex-start;
+    }
+    .accesos-usuario-info {
+        grid-template-columns:
+            repeat(2, minmax(0, 1fr));
+    }
+    .acceso-detalles {
+        grid-template-columns:
+            repeat(2, minmax(0, 1fr));
+    }
+    .modal-accesos-especiales {
+        width: min(100%, 760px);
+    }
+}
+/* ==========================================
+   MÓVIL
+========================================== */
+@media (max-width: 700px) {
+    .usuarios-page {
+        padding: 12px;
+    }
+    /* ENCABEZADO */
+    .usuarios-header {
+        flex-direction: column;
+        gap: 14px;
+    }
+    .usuarios-header h1 {
+        font-size: 22px;
+    }
+    .btn-nuevo-usuario {
+        width: 100%;
+    }
+    /* CONTROLES */
+    .usuarios-controles {
+        flex-direction: column;
+        align-items: stretch;
+        padding: 14px;
+    }
+    .usuarios-buscador {
+        width: 100%;
+        box-sizing: border-box;
+    }
+    .usuarios-registros {
+        justify-content: flex-end;
+    }
+    /* TABLA */
+    .usuarios-tabla {
+        min-width: 950px;
+    }
+    .usuarios-tabla th,
+    .usuarios-tabla td {
+        padding: 12px;
+    }
+    /* PAGINACIÓN */
+    .usuarios-paginacion {
+        flex-direction: column;
+        align-items: stretch;
+        padding: 14px;
+    }
+    .usuarios-paginacion-info {
+        text-align: center;
+    }
+    .usuarios-paginacion-botones {
+        justify-content: center;
+    }
+    /* MODALES */
+    .usuario-modal-overlay {
+        align-items: flex-start;
+        padding: 10px;
+    }
+    .usuario-modal,
+    .modal-accesos-especiales,
+    .modal-revocar-acceso {
+        max-height: calc(100dvh - 20px);
+    }
+    .usuario-modal-header {
+        padding: 16px;
+    }
+    .usuario-modal-header h2 {
+        font-size: 18px;
+    }
+    .usuario-form {
+        padding: 16px;
+    }
+    .usuario-form-row {
+        grid-template-columns: 1fr;
+        gap: 0;
+    }
+    .usuario-form .usuario-modal-actions {
+        margin:
+            18px -16px -16px;
+    }
+    .usuario-modal-actions {
+        padding: 14px 16px;
+    }
+    /* VER USUARIO */
+    .usuario-ver-contenido {
+        padding: 18px;
+    }
+    .usuario-ver-grid {
+        grid-template-columns: 1fr;
+    }
+    /* ESTADO */
+    .modal-estado {
+        margin: auto 0;
+        padding: 22px 17px;
+    }
+    .modal-estado-acciones {
+        flex-direction: column-reverse;
+    }
+    .btn-cancelar-estado,
+    .btn-desactivar,
+    .btn-activar {
+        width: 100%;
+    }
+    /* ACCESOS ESPECIALES */
+    .modal-accesos-especiales {
+        border-radius: 13px;
+    }
+    .accesos-usuario-info {
+        grid-template-columns: 1fr;
+        padding: 14px 16px;
+    }
+    .accesos-toolbar {
+        padding:
+            14px 16px 0;
+    }
+    .btn-nuevo-acceso {
+        width: 100%;
+    }
+    .acceso-formulario {
+        margin: 14px 16px;
+        padding: 14px;
+    }
+    .acceso-formulario-acciones {
+        flex-direction: column-reverse;
+    }
+    .acceso-formulario-acciones button {
+        width: 100%;
+    }
+    .accesos-historial-header {
+        padding:
+            18px 16px 12px;
+    }
+    .accesos-lista {
+        padding:
+            0 16px 18px;
+    }
+    .accesos-vacio {
+        margin:
+            0 16px 18px;
+    }
+    .acceso-item-header {
+        flex-direction: column;
+    }
+    .acceso-etiquetas {
+        justify-content: flex-start;
+    }
+    .acceso-detalles {
+        grid-template-columns: 1fr;
+    }
+    .btn-revocar-acceso {
+        width: 100%;
+        min-height: 38px;
+    }
+    /* REVOCAR */
+    .modal-revocar-acceso {
+        margin: auto 0;
+        padding: 20px 16px;
+    }
+    .modal-revocar-acciones {
+        flex-direction: column-reverse;
+    }
+    .modal-revocar-acciones button {
+        width: 100%;
+    }
+    /* AVISO */
+    .usuario-aviso {
+        top: 10px;
+        right: 10px;
+        left: 10px;
+        max-width: none;
+    }
+}
+/* ==========================================
+   TELÉFONOS PEQUEÑOS
+========================================== */
+@media (max-width: 420px) {
+    .usuarios-page {
+        padding: 9px;
+    }
+    .usuarios-header h1 {
+        font-size: 20px;
+    }
+    .usuarios-card {
+        border-radius: 12px;
+    }
+    .usuarios-registros {
+        justify-content: space-between;
+    }
+    .usuario-modal-overlay {
+        padding: 7px;
+    }
+    .usuario-modal,
+    .modal-accesos-especiales {
+        max-height:
+            calc(100dvh - 14px);
+    }
+    .acceso-item {
+        padding: 13px;
+    }
+    .accesos-historial-header {
+        align-items: flex-start;
+    }
+}
+/* ==========================================
+   PANTALLAS GRANDES
+========================================== */
+@media (min-width: 1400px) {
+    .usuarios-page {
+        padding: 28px;
+    }
+    .usuarios-tabla th,
+    .usuarios-tabla td {
+        padding:
+            15px 18px;
+    }
+}
+
+/* ==========================================
+   CONFIRMAR REVOCACIÓN
+   Color rosa aprobado para esta acción crítica
+========================================== */
+.btn-confirmar-revocacion {
+    background: #f43f5e;
+    color: #ffffff;
+    border: 1px solid #f43f5e;
+    box-shadow: 0 3px 8px rgba(244, 63, 94, 0.22);
+}
+
+.btn-confirmar-revocacion:hover:not(:disabled) {
+    background: #e11d48;
+    border-color: #e11d48;
+}
+
+/* Selector simple de duración de accesos SAGA */
+.saga-duracion-chip.seleccionado { border-color: #2563eb; background: #eff6ff; color: #1d4ed8; box-shadow: inset 0 0 0 1px #2563eb; }
+.saga-duracion-resumen { margin: 12px 0 4px; padding: 10px 12px; background: #eff6ff; border-radius: 9px; color: #1e40af; font-size: 13px; }
+.saga-duracion-avanzada { background: transparent; border: 0; color: #2563eb; cursor: pointer; padding: 8px 0; text-align: left; font-weight: 600; }
+.saga-duracion-avanzada:hover { text-decoration: underline; }
+
+/* SAGA - Selector de duración y fecha exacta */
+.acceso-formulario .saga-duracion-grupo { display:flex; flex-direction:column; gap:14px; padding:16px; border:1px solid #dbe3f0; border-radius:14px; background:#fff; min-width:0; }
+.acceso-formulario .saga-duracion-opciones { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
+.acceso-formulario button.saga-duracion-chip { display:flex; align-items:center; justify-content:center; min-height:44px; padding:10px 8px; border:1px solid #cbd5e1; border-radius:11px; background:#f8fafc; color:#334155; font:inherit; font-size:13px; font-weight:700; cursor:pointer; transition:background .15s,border-color .15s,box-shadow .15s; }
+.acceso-formulario button.saga-duracion-chip:hover:not(:disabled) { background:#eef2ff; border-color:#818cf8; }
+.acceso-formulario button.saga-duracion-chip.seleccionado { border-color:#2563eb; background:#eff6ff; color:#1d4ed8; box-shadow:inset 0 0 0 1px #2563eb; }
+.acceso-formulario button.saga-duracion-chip:disabled { opacity:.55; cursor:not-allowed; }
+.acceso-formulario .saga-duracion-personalizada { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:10px; }
+.acceso-formulario .saga-duracion-personalizada input,.acceso-formulario .saga-duracion-personalizada select { width:100%; min-width:0; height:44px; box-sizing:border-box; padding:0 12px; border:1px solid #cbd5e1; border-radius:10px; background:#fff; color:#0f172a; font:inherit; font-size:14px; }
+.acceso-formulario .saga-duracion-resumen { margin:0; padding:12px; border-radius:10px; background:#eff6ff; color:#1e40af; line-height:1.5; font-size:13px; }
+.acceso-formulario .saga-duracion-avanzada { align-self:flex-start; border:0; background:transparent; color:#1d4ed8; padding:5px 0; font:inherit; font-size:13px; font-weight:700; cursor:pointer; }
+.acceso-formulario .saga-fecha-exacta-grid { display:grid; grid-template-columns:minmax(0,2fr) minmax(85px,1fr) minmax(85px,1fr); gap:10px; }
+.acceso-formulario .saga-fecha-campo { min-width:0; display:flex; flex-direction:column; gap:7px; }
+.acceso-formulario .saga-fecha-campo label { font-size:12px; font-weight:700; color:#475569; }
+.acceso-formulario .saga-fecha-campo input,.acceso-formulario .saga-fecha-campo select { width:100%; min-width:0; height:44px; padding:0 10px; border:1px solid #cbd5e1; border-radius:10px; background:#fff; color:#0f172a; font:inherit; font-size:14px; box-sizing:border-box; }
+.acceso-formulario .saga-fecha-campo input:focus,.acceso-formulario .saga-fecha-campo select:focus { outline:none; border-color:#6366f1; box-shadow:0 0 0 3px rgba(99,102,241,.12); }
+@media(max-width:600px) { .acceso-formulario .saga-duracion-opciones { grid-template-columns:repeat(2,minmax(0,1fr)); } .acceso-formulario .saga-fecha-exacta-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } .acceso-formulario .saga-fecha-campo:first-child { grid-column:1/-1; } }
+
+/* Fecha exacta: día, hora (12 h), minutos y periodo */
+.acceso-formulario .saga-fecha-exacta-grid {
+    grid-template-columns: minmax(180px, 2.2fr) minmax(75px, .7fr) minmax(80px, .8fr) minmax(90px, .9fr);
+}
+@media (max-width: 700px) {
+    .acceso-formulario .saga-fecha-exacta-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .acceso-formulario .saga-fecha-campo:first-child { grid-column: 1 / -1; }
+}
+
+/* Botón de confirmación para desactivar usuario */
+.modal-estado .btn-desactivar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 20px;
+  border: 1px solid #e11d48;
+  border-radius: 10px;
+  background: #e11d48;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.modal-estado .btn-desactivar:hover:not(:disabled) {
+  background: #be123c;
+  border-color: #be123c;
+  transform: translateY(-1px);
+}
+
+.modal-estado .btn-desactivar:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Botón para activar usuario */
+.modal-estado .btn-activar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 20px;
+  border: 1px solid #16a34a;
+  border-radius: 10px;
+  background: #16a34a;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    transform 0.2s ease;
+}
+
+.modal-estado .btn-activar:hover:not(:disabled) {
+  background: #15803d;
+  border-color: #15803d;
+  transform: translateY(-1px);
+}
+
+.modal-estado .btn-activar:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.modal-estado .btn-activar:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+/* ==========================================
+   HISTORIAL GENERAL DE USUARIO (AUDITORÍA)
+   Modal independiente; no altera los demás.
+========================================== */
+.usuario-modal.usuario-modal-historial {
+    width: min(1100px, 100%);
+    max-width: 1100px;
+}
+
+.usuario-historial-contenido {
+    padding: 20px 22px;
+    min-width: 0;
+}
+
+.usuario-historial-tabla-wrapper {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    border: 1px solid #e5e7eb;
+    border-radius: 10px;
+}
+
+.usuario-historial-tabla {
+    width: 100%;
+    min-width: 850px;
+    border-collapse: collapse;
+    font-size: 12px;
+}
+
+.usuario-historial-tabla th,
+.usuario-historial-tabla td {
+    padding: 12px 10px;
+    text-align: left;
+    vertical-align: top;
+    border-bottom: 1px solid #e5e7eb;
+    overflow-wrap: anywhere;
+}
+
+.usuario-historial-tabla th {
+    background: #f8fafc;
+    color: #475569;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.usuario-historial-tabla tbody tr:hover { background: #f9fafb; }
+.usuario-historial-tabla tbody tr:last-child td { border-bottom: 0; }
+.usuario-historial-tabla td:first-child { white-space: nowrap; }
+
+.usuario-historial-cambios {
+    padding: 12px;
+    background: #f8fafc;
+    border-radius: 8px;
+    overflow-wrap: anywhere;
+}
+
+.usuario-historial-cambios-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.usuario-historial-cambios pre {
+    margin: 8px 0 0;
+    padding: 12px;
+    max-height: 260px;
+    overflow: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    font-size: 12px;
+}
+
+.usuario-historial-paginacion {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 16px;
+}
+
+@media (max-width: 700px) {
+    .usuario-modal.usuario-modal-historial {
+        width: 100%;
+        max-height: calc(100dvh - 20px);
+    }
+    .usuario-historial-contenido { padding: 14px 16px; }
+    .usuario-historial-cambios-grid { grid-template-columns: 1fr; }
+    .usuario-historial-paginacion { justify-content: center; }
+}

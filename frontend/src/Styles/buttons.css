@@ -1,0 +1,43 @@
+.saga-btn {
+  min-height: 40px; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  padding: 9px 16px; border: 1px solid transparent; border-radius: 9px;
+  font-size: 13px; font-weight: 700; line-height: 1.2; cursor: pointer;
+  transition: background var(--saga-transition-fast), color var(--saga-transition-fast), border-color var(--saga-transition-fast), transform var(--saga-transition-fast), box-shadow var(--saga-transition-fast), opacity var(--saga-transition-fast);
+}
+.saga-btn:hover:not(:disabled) { transform: translateY(-1px); }
+.saga-btn:disabled { opacity: .55; cursor: not-allowed; transform: none; box-shadow: none; }
+
+.saga-btn-primary { background: var(--saga-primary); color: #fff; border-color: var(--saga-primary); box-shadow: var(--saga-shadow-primary); }
+.saga-btn-primary:hover:not(:disabled) { background: var(--saga-primary-hover); border-color: var(--saga-primary-hover); box-shadow: 0 6px 14px rgba(37,99,235,.28); }
+.saga-btn-primary:disabled { background: var(--saga-primary-disabled); color: #eff6ff; border-color: var(--saga-primary-disabled); opacity: 1; }
+
+.saga-btn-secondary { background: var(--saga-info-soft); color: var(--saga-info-text); border-color: var(--saga-info-border); box-shadow: 0 2px 5px rgba(14,165,233,.12); }
+.saga-btn-secondary:hover:not(:disabled) { background: var(--saga-info-soft-hover); color: var(--saga-info-text-hover); border-color: var(--saga-info); }
+.saga-btn-secondary:disabled { background: #e0f2fe; color: #7dd3fc; border-color: #bae6fd; opacity: 1; }
+
+.saga-btn-success { background: var(--saga-success); color: #fff; border-color: var(--saga-success); box-shadow: 0 3px 8px rgba(34,197,94,.20); }
+.saga-btn-success:hover:not(:disabled) { background: var(--saga-success-hover); border-color: var(--saga-success-hover); }
+.saga-btn-danger { background: var(--saga-danger); color: #fff; border-color: var(--saga-danger); box-shadow: 0 3px 8px rgba(239,68,68,.20); }
+.saga-btn-danger:hover:not(:disabled) { background: var(--saga-danger-hover); border-color: var(--saga-danger-hover); }
+.saga-btn-purple { background: var(--saga-purple); color: #fff; border-color: var(--saga-purple); box-shadow: 0 4px 10px rgba(124,58,237,.22); }
+.saga-btn-purple:hover:not(:disabled) { background: var(--saga-purple-hover); border-color: var(--saga-purple-hover); box-shadow: 0 6px 14px rgba(124,58,237,.28); }
+
+.saga-btn-action { width: 36px; height: 36px; min-height: 36px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; padding: 0; border: 1px solid transparent; border-radius: 9px; cursor: pointer; transition: background var(--saga-transition-fast), color var(--saga-transition-fast), border-color var(--saga-transition-fast), transform var(--saga-transition-fast), box-shadow var(--saga-transition-fast); }
+.saga-btn-action:hover:not(:disabled) { transform: translateY(-2px); }
+.saga-btn-view { background: var(--saga-primary-soft); color: #1d4ed8; border-color: var(--saga-primary-border); }
+.saga-btn-view:hover:not(:disabled) { background: #bfdbfe; border-color: #60a5fa; box-shadow: 0 4px 9px rgba(37,99,235,.18); }
+.saga-btn-edit { background: var(--saga-warning-soft); color: var(--saga-warning-text); border-color: var(--saga-warning-border); }
+.saga-btn-edit:hover:not(:disabled) { background: var(--saga-warning-soft-hover); border-color: var(--saga-warning); box-shadow: 0 4px 9px rgba(245,158,11,.20); }
+.saga-btn-password { background: var(--saga-purple-soft); color: var(--saga-purple-text); border-color: var(--saga-purple-border); }
+.saga-btn-password:hover:not(:disabled) { background: var(--saga-purple-soft-hover); border-color: #8b5cf6; box-shadow: 0 4px 9px rgba(139,92,246,.20); }
+.saga-btn-state { background: var(--saga-danger-soft); color: var(--saga-danger-text); border-color: var(--saga-danger-border); }
+.saga-btn-state:hover:not(:disabled) { background: var(--saga-danger-soft-hover); border-color: var(--saga-danger); box-shadow: 0 4px 9px rgba(239,68,68,.18); }
+.saga-btn-access { background: var(--saga-indigo-soft); color: var(--saga-indigo-text); border-color: var(--saga-indigo-border); }
+.saga-btn-access:hover:not(:disabled) { background: var(--saga-indigo-soft-hover); border-color: var(--saga-indigo); box-shadow: 0 4px 9px rgba(99,102,241,.20); }
+.saga-btn-revoke { background: var(--saga-rose-soft); color: var(--saga-rose-text); border-color: var(--saga-rose-border); }
+.saga-btn-revoke:hover:not(:disabled) { background: var(--saga-rose-soft-hover); color: var(--saga-rose-text-hover); border-color: var(--saga-rose-border-hover); }
+.saga-btn-close { width: 34px; height: 34px; min-height: 34px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; padding: 0; background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; border-radius: 8px; cursor: pointer; font-size: 22px; line-height: 1; transition: background var(--saga-transition-fast), color var(--saga-transition-fast), transform var(--saga-transition-fast); }
+.saga-btn-close:hover:not(:disabled) { background: #bae6fd; color: #075985; transform: rotate(4deg); }
+.saga-btn-icon { padding: 0; }
+.saga-btn-block { width: 100%; }
+@media (max-width: 700px) { .saga-btn-mobile-block { width: 100%; } }

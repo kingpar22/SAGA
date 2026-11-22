@@ -1,0 +1,329 @@
+.sidebar {
+    width: 250px;
+    height: 100%;
+    max-height: 100dvh;
+    flex-shrink: 0;
+    background: #ffffff;
+    border-right: 1px solid #e5e7eb;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    top: 0;
+    align-self: stretch;
+    overflow: hidden;
+    z-index: 1000;
+}
+/* Logo */
+.sidebar-logo {
+    width: 100%;
+    height: 90px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 0 25px;
+    border: none;
+    border-bottom: 1px solid #f0f0f0;
+    background: #ffffff;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+    box-sizing: border-box;
+}
+.sidebar-logo h2 {
+    margin: 0;
+    font-size: 25px;
+    font-weight: 700;
+    background: linear-gradient(90deg,
+            rgb(71, 190, 255),
+            rgb(112, 237, 255));
+    background-clip: text;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+.sidebar-logo span {
+    font-size: 11px;
+    color: #8b95a5;
+    margin-top: 2px;
+}
+/* Menú */
+.sidebar-menu {
+    flex: 1;
+    min-height: 0;
+    padding: 20px 14px;
+    overflow-y: auto;
+    overflow-x: hidden;
+}
+.menu-title {
+    font-size: 10px;
+    font-weight: 600;
+    color: #9ca3af;
+    margin: 15px 12px 8px;
+    letter-spacing: 0.8px;
+}
+.menu-item {
+    height: 45px;
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    padding: 0 14px;
+    margin-bottom: 4px;
+    border-radius: 10px;
+    color: #667085;
+    text-decoration: none;
+    font-size: 14px;
+    font-weight: 500;
+    transition: 0.2s ease;
+}
+.menu-item.active {
+    color: #ffffff;
+    background: linear-gradient(
+        90deg,
+        rgb(71, 190, 255),
+        rgb(112, 237, 255)
+    );
+    box-shadow: 0 5px 15px rgba(71, 190, 255, 0.25);
+}
+.menu-item i {
+    width: 20px;
+    text-align: center;
+    font-size: 16px;
+}
+.menu-item:hover {
+    background: #f1faff;
+    color: rgb(71, 190, 255);
+}
+.menu-item.active {
+    color: #ffffff;
+    background: linear-gradient(90deg,
+            rgb(71, 190, 255),
+            rgb(112, 237, 255));
+    box-shadow: 0 5px 15px rgba(71, 190, 255, 0.25);
+}
+/* Cerrar sesión */
+.sidebar-footer {
+    flex-shrink: 0;
+    padding: 15px;
+    border-top: 1px solid #f0f0f0;
+    background: #ffffff;
+}
+.logout-button {
+    width: 100%;
+    height: 43px;
+    border: none;
+    border-radius: 9px;
+    background: transparent;
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    padding: 0 14px;
+    color: #667085;
+    font-size: 14px;
+    cursor: pointer;
+    transition: 0.2s ease;
+}
+.logout-button:hover {
+    background: #fff1f1;
+    color: #ef4444;
+}
+/* =========================
+   CELULAR
+========================= */
+@media (max-width: 768px) {
+    .sidebar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 240px;
+        height: 100dvh;
+        transform: translateX(-100%);
+        transition: transform 0.3s ease;
+        z-index: 1000;
+    }
+    .sidebar.open {
+        transform: translateX(0);
+    }
+    .sidebar-logo {
+        height: 75px;
+        padding: 0 20px;
+    }
+    .sidebar-logo h2 {
+        font-size: 22px;
+    }
+    .sidebar-menu {
+        padding: 12px 10px;
+        /* Permite desplazarse por el menú */
+        overflow-y: auto;
+        overflow-x: hidden;
+        /* Evita que el scroll se pase a la página */
+        overscroll-behavior: contain;
+    }
+    .menu-title {
+        margin: 12px 10px 7px;
+    }
+    .menu-item {
+        height: 42px;
+        padding: 0 12px;
+        font-size: 13px;
+        margin-bottom: 3px;
+        border: none;
+        background: transparent;
+        font-family: inherit;
+        text-align: left;
+        cursor: pointer;
+        box-sizing: border-box;
+    }
+    .menu-item i {
+        font-size: 15px;
+    }
+    .sidebar-footer {
+        padding: 10px;
+    }
+    .logout-button {
+        height: 42px;
+        font-size: 13px;
+    }
+}
+/* Botones que despliegan submenús */
+.menu-toggle {
+    width: 100%;
+    border: none;
+    background: transparent;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+    box-sizing: border-box;
+}
+.menu-toggle span {
+    flex: 1;
+}
+/* Flecha del submenú */
+.submenu-arrow {
+    width: auto !important;
+    font-size: 11px !important;
+    transition: transform 0.2s ease;
+}
+.submenu-arrow.rotated {
+    transform: rotate(180deg);
+}
+/* Contenedor del submenú */
+.submenu {
+    display: flex;
+    flex-direction: column;
+    padding: 4px 0 8px 0;
+    margin-left: 25px;
+    border-left: 2px solid #e5f5ff;
+}
+/* Opciones del submenú */
+.submenu-item {
+    width: 100%;
+    min-height: 38px;
+    padding: 8px 10px 8px 18px;
+    border: none;
+    border-radius: 0 8px 8px 0;
+    background: transparent;
+    color: #7b8794;
+    font-family: inherit;
+    font-size: 12px;
+    text-align: left;
+    cursor: pointer;
+    transition: 0.2s ease;
+}
+.submenu-item:hover {
+    color: rgb(71, 190, 255);
+    background: #f1faff;
+}
+/* Ajustes para celular */
+@media (max-width: 768px) {
+    .submenu {
+        margin-left: 20px;
+    }
+    .submenu-item {
+        min-height: 40px;
+        font-size: 13px;
+    }
+}
+/* Quitar apariencia predeterminada de los botones del menú */
+.sidebar .menu-item {
+    appearance: none;
+    -webkit-appearance: none;
+    border: none;
+    outline: none;
+    box-shadow: none;
+    background-color: transparent;
+    font-family: inherit;
+    text-align: left;
+}
+/* Evitar el borde gris al pulsar o enfocar */
+.sidebar .menu-item:focus {
+    outline: none;
+    border: none;
+    box-shadow: none;
+}
+/* Mantener el estilo al pasar el cursor */
+.sidebar .menu-item:hover {
+    background: #f1faff;
+    color: rgb(71, 190, 255);
+}
+/* Estilo de la opción seleccionada */
+.sidebar .menu-item.active {
+    color: #ffffff;
+    background: linear-gradient(
+        90deg,
+        rgb(71, 190, 255),
+        rgb(112, 237, 255)
+    );
+    box-shadow: 0 5px 15px rgba(71, 190, 255, 0.25);
+}
+/* Iconos de las acciones de los submenús */
+.submenu-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.submenu-item i {
+    width: 18px;
+    flex-shrink: 0;
+    text-align: center;
+    font-size: 13px;
+    color: #7b8794;
+}
+.submenu-item:hover i {
+    color: rgb(71, 190, 255);
+}
+/* ==================================================
+   MÓDULO / GRUPO DESPLEGADO
+================================================== */
+.menu-item.menu-toggle.expanded {
+    background: #f1f5f9;
+    color: #374151;
+}
+/* Icono del módulo abierto */
+.menu-item.menu-toggle.expanded > i:first-child {
+    color: #38bdf8;
+}
+/* Flecha del módulo abierto */
+.menu-item.menu-toggle.expanded .submenu-arrow {
+    color: #38bdf8;
+}
+/* Hover sin perder el estado abierto */
+.menu-item.menu-toggle.expanded:hover {
+    background: #eaf2f8;
+}
+/* ==================================================
+   OPCIÓN REALMENTE SELECCIONADA
+================================================== */
+.submenu-item.active {
+    background: linear-gradient(
+        135deg,
+        #38bdf8,
+        #67e8f9
+    );
+    color: #ffffff;
+    box-shadow:
+        0 6px 14px rgba(56, 189, 248, 0.20);
+}
+.submenu-item.active i,
+.submenu-item.active span {
+    color: #ffffff;
+}

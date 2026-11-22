@@ -1,0 +1,7 @@
+.saga-logout-overlay{position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px;backdrop-filter:blur(3px)}
+.saga-logout-modal{width:min(100%,420px);background:#fff;border-radius:18px;padding:28px;box-shadow:0 24px 70px rgba(0,0,0,.23);text-align:center;color:#0f172a}
+.saga-logout-symbol{width:54px;height:54px;border-radius:15px;background:#eff6ff;color:#2563eb;display:grid;place-items:center;font-size:22px;margin:0 auto 12px}
+.saga-logout-modal h2{font-size:21px;margin:0 0 10px;font-weight:750}.saga-logout-modal p{font-size:14px;color:#64748b;line-height:1.6;margin:0 0 24px}
+.saga-logout-actions{display:flex;gap:10px;justify-content:flex-end}.saga-logout-actions button{cursor:pointer;border:1px solid #cbd5e1;background:#f8fafc;border-radius:10px;padding:11px 15px;color:#334155;font-weight:650}
+.saga-logout-actions .saga-logout-accept{background:#fee2e2;border-color:#fecaca;color:#b91c1c}.saga-logout-actions button:hover{filter:brightness(.97)}
+@media(max-width:430px){.saga-logout-actions{flex-direction:column-reverse}.saga-logout-actions button{width:100%}}

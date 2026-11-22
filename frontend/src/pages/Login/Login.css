@@ -1,0 +1,437 @@
+/* ========================================
+   LOGIN S.A.G.A.
+======================================== */
+
+.login-container {
+  width: 100%;
+  min-height: 100vh;
+
+  display: flex;
+  justify-content: center;
+  align-items: center;
+
+  padding: 20px;
+
+  position: relative;
+  overflow: hidden;
+
+  background: linear-gradient(
+    135deg,
+    #47beff 0%,
+    #70edff 100%
+  );
+}
+
+/* ========================================
+   ELEMENTOS DECORATIVOS
+======================================== */
+
+.login-decoration {
+  position: absolute;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.13);
+  pointer-events: none;
+}
+
+.decoration-one {
+  width: 420px;
+  height: 420px;
+  top: -160px;
+  left: -120px;
+}
+
+.decoration-two {
+  width: 550px;
+  height: 550px;
+  bottom: -250px;
+  right: -150px;
+}
+
+/* ========================================
+   TARJETA
+======================================== */
+
+.login-card {
+  width: 100%;
+  max-width: 440px;
+  padding: 42px 40px;
+  position: relative;
+  z-index: 1;
+
+  background: #ffffff;
+  border-radius: 20px;
+
+  box-shadow: 0 20px 60px rgba(18, 75, 120, 0.20);
+
+  animation: aparecer 0.6s ease;
+}
+
+/* ========================================
+   ENCABEZADO
+======================================== */
+
+.login-header {
+  text-align: center;
+  margin-bottom: 32px;
+}
+
+.login-logo {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+
+  width: 100%;
+  height: 100px;
+  margin-bottom: 25px;
+
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+}
+
+.login-logo img {
+  max-width: 220px;
+  max-height: 100px;
+
+  width: auto;
+  height: auto;
+
+  object-fit: contain;
+}
+.login-header p {
+  color: #7b8794;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+/* ========================================
+   FORMULARIO
+======================================== */
+
+.login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.form-group label {
+  color: #263c50;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.form-group input {
+  width: 100%;
+  height: 48px;
+  padding: 0 14px;
+
+  border: 1px solid #dce5ee;
+  border-radius: 9px;
+
+  background: #f9fbfd;
+  color: #263c50;
+
+  font-size: 14px;
+  outline: none;
+
+  transition: 0.2s ease;
+}
+
+.form-group input::placeholder {
+  color: #a3afbd;
+}
+
+.form-group input:focus {
+  border-color: #36a9f5;
+  background: #ffffff;
+
+  box-shadow: 0 0 0 3px rgba(54, 169, 245, 0.12);
+}
+
+/* ========================================
+   CONTRASEÑA
+======================================== */
+
+.password-container {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.password-container input {
+  padding-right: 85px;
+}
+
+.toggle-password {
+  position: absolute;
+  right: 12px;
+
+  border: none;
+  background: transparent;
+
+  color: #1689e8;
+  font-size: 12px;
+  font-weight: 600;
+
+  cursor: pointer;
+}
+
+.toggle-password:hover {
+  color: #0868b8;
+}
+
+/* ========================================
+   OPCIONES
+======================================== */
+
+.login-options {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+
+  margin-top: -5px;
+
+  font-size: 12px;
+}
+
+.remember-option {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+
+  color: #657587;
+  cursor: pointer;
+}
+
+.remember-option input {
+  accent-color: #1689e8;
+  cursor: pointer;
+}
+
+.login-options a {
+  color: #1689e8;
+  text-decoration: none;
+}
+
+.login-options a:hover {
+  text-decoration: underline;
+}
+
+/* ========================================
+   BOTÓN
+======================================== */
+
+.login-button {
+  width: 100%;
+  height: 49px;
+
+  margin-top: 3px;
+
+  border: none;
+  border-radius: 9px;
+
+  background: linear-gradient(
+    135deg,
+    #1689e8,
+    #36b5fa
+  );
+
+  color: #ffffff;
+
+  font-size: 15px;
+  font-weight: 600;
+
+  cursor: pointer;
+
+  box-shadow: 0 7px 18px rgba(22, 137, 232, 0.22);
+
+  transition: all 0.25s ease;
+}
+
+.login-button:hover {
+  transform: translateY(-2px);
+
+  box-shadow: 0 10px 22px rgba(22, 137, 232, 0.30);
+}
+
+.login-button:active {
+  transform: translateY(0);
+}
+
+/* ========================================
+   PIE DE TARJETA
+======================================== */
+
+.login-footer {
+  margin-top: 30px;
+  padding-top: 20px;
+
+  border-top: 1px solid #edf1f5;
+
+  text-align: center;
+}
+
+.login-footer p {
+  margin-bottom: 8px;
+
+  color: #8a97a6;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.login-footer span {
+  color: #1689e8;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* ========================================
+   ANIMACIÓN
+======================================== */
+
+@keyframes aparecer {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ========================================
+   RESPONSIVE
+======================================== */
+
+@media (max-width: 480px) {
+  .login-container {
+    padding: 20px 15px;
+  }
+
+  .login-card {
+    padding: 32px 24px;
+    border-radius: 16px;
+  }
+
+  .login-header h1 {
+    font-size: 25px;
+  }
+
+  .login-logo {
+    font-size: 24px;
+  }
+
+  .login-options {
+    flex-wrap: wrap;
+  }
+}
+
+/* ========================================
+   LAPTOPS Y COMPUTADORAS
+   ======================================== */
+
+@media screen and (min-width: 769px) {
+
+  .login-container {
+    height: 100vh;
+    height: 100dvh;
+
+    min-height: 0;
+
+    padding: 10px;
+
+    overflow: hidden;
+  }
+
+  .login-card {
+    width: 100%;
+    max-width: 440px;
+
+    max-height: calc(100dvh - 20px);
+
+    padding: clamp(15px, 3vh, 35px) 35px;
+
+    overflow-y: auto;
+  }
+
+}
+
+/* ========================================
+   LAPTOPS CON POCA ALTURA
+   ======================================== */
+
+@media screen and (min-width: 769px) and (max-height: 800px) {
+
+  .login-header {
+    margin-bottom: 16px;
+  }
+
+  .login-logo {
+    height: 65px;
+    margin-bottom: 10px;
+  }
+
+  .login-logo img {
+    max-height: 65px;
+  }
+
+  .login-header h1 {
+    font-size: 24px;
+  }
+
+  .login-header p {
+    font-size: 13px;
+  }
+
+  .login-form {
+    gap: 13px;
+  }
+
+  .form-group {
+    gap: 6px;
+  }
+
+  .form-group input {
+    height: 40px;
+  }
+
+  .login-button {
+    height: 42px;
+  }
+
+  .login-footer {
+    margin-top: 15px;
+    padding-top: 12px;
+  }
+
+  .login-footer p {
+    font-size: 10px;
+  }
+
+}
+
+/* AJUSTE DEL LOGIN EN CELULAR */
+@media (max-width: 768px) {
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+  }
+
+  .login-container {
+    min-height: 100dvh;
+    height: 100dvh;
+    overflow: hidden;
+  }
+}

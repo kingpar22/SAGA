@@ -1,0 +1,27 @@
+.saga-modal-overlay { position: fixed; inset: 0; z-index: 2000; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(15,23,42,.52); backdrop-filter: blur(2px); animation: sagaModalFade .18s ease; }
+.saga-modal { width: 100%; max-width: 560px; max-height: calc(100vh - 40px); display: flex; flex-direction: column; overflow: hidden; background: var(--saga-bg-card); border: 1px solid var(--saga-border); border-radius: var(--saga-radius-lg); box-shadow: var(--saga-shadow-modal); animation: sagaModalEnter .20s ease; }
+.saga-modal-sm { max-width: 420px; } .saga-modal-md { max-width: 560px; } .saga-modal-lg { max-width: 760px; } .saga-modal-xl { max-width: 960px; }
+.saga-modal-header { min-height: 66px; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 20px; border-bottom: 1px solid var(--saga-border); }
+.saga-modal-title { margin: 0; color: var(--saga-text); font-size: 17px; font-weight: 800; line-height: 1.25; }
+.saga-modal-subtitle { margin: 4px 0 0; color: var(--saga-text-muted); font-size: 12px; font-weight: 500; line-height: 1.4; }
+.saga-modal-body { flex: 1; padding: 20px; overflow-y: auto; overscroll-behavior: contain; }
+.saga-modal-footer { display: flex; align-items: center; justify-content: flex-end; gap: 10px; padding: 14px 20px; border-top: 1px solid var(--saga-border); background: #f8fafc; }
+.saga-modal-divider { width: 100%; height: 1px; margin: 18px 0; border: 0; background: var(--saga-border); }
+.saga-modal-section { padding: 15px; border: 1px solid var(--saga-border); border-radius: var(--saga-radius-md); background: var(--saga-bg-soft); }
+.saga-modal-section + .saga-modal-section { margin-top: 14px; }
+.saga-modal-section-title { margin: 0 0 10px; color: var(--saga-text-secondary); font-size: 13px; font-weight: 800; }
+.saga-modal-info, .saga-modal-warning, .saga-modal-danger, .saga-modal-success { padding: 12px 14px; border: 1px solid; border-radius: var(--saga-radius-md); font-size: 12px; line-height: 1.5; }
+.saga-modal-info { border-color: #bfdbfe; background: #eff6ff; color: #1e40af; }
+.saga-modal-warning { border-color: #fde68a; background: #fffbeb; color: #92400e; }
+.saga-modal-danger { border-color: #fecaca; background: #fef2f2; color: #991b1b; }
+.saga-modal-success { border-color: #bbf7d0; background: #f0fdf4; color: #166534; }
+.saga-modal-empty, .saga-modal-loading { padding: 30px 15px; color: var(--saga-text-muted); text-align: center; font-size: 13px; }
+.saga-confirm { text-align: center; }
+.saga-confirm-icon { width: 54px; height: 54px; display: flex; align-items: center; justify-content: center; margin: 0 auto 15px; border-radius: 50%; background: var(--saga-danger-soft); color: var(--saga-danger); font-size: 24px; }
+.saga-confirm-title { margin: 0 0 8px; color: var(--saga-text); font-size: 18px; font-weight: 800; }
+.saga-confirm-text { margin: 0; color: var(--saga-text-muted); font-size: 13px; line-height: 1.6; }
+.saga-confirm-actions { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 20px; }
+@keyframes sagaModalFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sagaModalEnter { from { opacity: 0; transform: translateY(8px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@media (max-width: 768px) { .saga-modal-overlay { padding: 14px; } .saga-modal { max-height: calc(100dvh - 28px); } .saga-modal-header { min-height: 60px; padding: 14px 16px; } .saga-modal-body { padding: 16px; } .saga-modal-footer { padding: 13px 16px; } }
+@media (max-width: 480px) { .saga-modal-overlay { align-items: flex-end; padding: 0; } .saga-modal { max-width: none; max-height: 94dvh; border-right: 0; border-bottom: 0; border-left: 0; border-radius: var(--saga-radius-lg) var(--saga-radius-lg) 0 0; } .saga-modal-header, .saga-modal-body { padding: 14px; } .saga-modal-footer { flex-direction: column-reverse; padding: 12px 14px; } .saga-modal-footer .saga-btn, .saga-confirm-actions .saga-btn { width: 100%; } .saga-confirm-actions { flex-direction: column-reverse; } }

@@ -1,0 +1,575 @@
+.empleados-page {
+  padding: 24px;
+  min-height: 100%;
+  background: #f6f9fc;
+  color: #0f172a;
+}
+.empleados-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  margin-bottom: 20px;
+}
+.empleados-head h1 {
+  margin: 0;
+  font-size: 26px;
+}
+.empleados-head p {
+  color: #8492a6;
+  margin: 5px 0;
+}
+.empleados-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
+}
+.empleados-stat,
+.empleados-card {
+  background: #fff;
+  border: 1px solid #e3e9f1;
+  border-radius: 13px;
+  padding: 18px;
+}
+.empleados-stat span {
+  display: block;
+  color: #64748b;
+  font-size: 13px;
+}
+.empleados-stat strong {
+  font-size: 26px;
+}
+.empleados-card {
+  margin-bottom: 18px;
+}
+.empleados-card h2 {
+  font-size: 16px;
+  margin: 0 0 15px;
+}
+.empleados-table-wrap {
+  overflow-x: auto;
+}
+.empleados-table {
+  border-collapse: collapse;
+  width: 100%;
+  min-width: 900px;
+}
+.empleados-table th,
+.empleados-table td {
+  text-align: left;
+  padding: 13px;
+  border-bottom: 1px solid #e5eaf1;
+  font-size: 13px;
+}
+.empleados-table th {
+  background: #f8fafc;
+  color: #64748b;
+}
+.empleados-table small {
+  display: block;
+  color: #94a3b8;
+  margin-top: 3px;
+}
+.empleados-estado {
+  border-radius: 99px;
+  padding: 5px 9px;
+  font-size: 11px;
+  font-weight: 700;
+}
+.empleados-estado.activo {
+  background: #dcfce7;
+  color: #15803d;
+}
+.empleados-estado.inactivo {
+  background: #fef3c7;
+  color: #92400e;
+}
+.empleados-estado.baja {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+.empleados-actions {
+  display: flex;
+  gap: 6px;
+}
+.empleados-actions button {
+  border: 1px solid #93c5fd;
+  background: #dbeafe;
+  color: #1d4ed8;
+  border-radius: 8px;
+  padding: 7px;
+  cursor: pointer;
+}
+.empleados-actions button:nth-child(2) {
+  background: #fef3c7;
+  border-color: #fcd34d;
+  color: #b45309;
+}
+.empleados-actions button:nth-child(3) {
+  background: #fee2e2;
+  border-color: #fca5a5;
+  color: #b91c1c;
+}
+.empleados-ok,
+.empleados-error,
+.empleados-warning {
+  padding: 12px;
+  border-radius: 8px;
+  margin: 10px 0;
+}
+.empleados-ok {
+  background: #dcfce7;
+  color: #166534;
+}
+.empleados-error,
+.empleados-warning {
+  background: #fee2e2;
+  color: #991b1b;
+}
+.empleados-modal.saga-modal {
+  display: flex;
+  flex-direction: column;
+  width: min(760px, calc(100vw - 24px));
+  max-height: 90dvh;
+  overflow: hidden;
+}
+.empleados-modal > .saga-modal-header {
+  flex: 0 0 auto;
+}
+.empleados-modal-form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+  overflow: hidden;
+}
+.empleados-modal-body {
+  overflow-y: auto;
+  min-height: 0;
+  flex: 1;
+}
+.empleados-modal-form > .saga-modal-footer {
+  flex: 0 0 auto;
+  background: white;
+}
+.empleados-grid,
+.empleados-detail {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.empleados-wide,
+.empleados-zonas {
+  grid-column: 1/-1;
+}
+.empleados-zonas {
+  border: 1px solid #e5eaf1;
+  border-radius: 9px;
+  padding: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.empleados-zonas legend {
+  font-weight: 600;
+}
+.empleados-zonas > label:not(.saga-form-group) {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+.empleados-zonas > .saga-form-group {
+  width: 100%;
+}
+.empleados-detail > div {
+  background: #f8fafc;
+  padding: 12px;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.empleados-detail span {
+  display: block;
+  color: #64748b;
+  font-size: 12px;
+}
+.empleados-detail strong {
+  font-size: 13px;
+}
+@media (max-width: 800px) {
+  .empleados-page {
+    padding: 14px;
+  }
+  .empleados-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .empleados-stats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .empleados-grid,
+  .empleados-detail {
+    grid-template-columns: 1fr;
+  }
+  .empleados-modal.saga-modal {
+    max-height: calc(100dvh - 20px);
+  }
+}
+/* Acciones de estado independientes */
+.empleados-estado-opciones {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 16px;
+}
+.empleados-estado-opcion {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 125px;
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px solid;
+  cursor: pointer;
+  background: #fff;
+  font: inherit;
+  text-align: center;
+  transition:
+    background 0.15s,
+    transform 0.15s;
+}
+.empleados-estado-opcion:hover:not(:disabled) {
+  transform: translateY(-2px);
+}
+.empleados-estado-opcion:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+.empleados-estado-opcion i {
+  font-size: 23px;
+}
+.empleados-estado-opcion strong {
+  font-size: 15px;
+}
+.empleados-estado-opcion span {
+  font-size: 12px;
+}
+.empleados-estado-opcion.inactivar {
+  background: #fffbeb;
+  color: #92400e;
+  border-color: #fcd34d;
+}
+.empleados-estado-opcion.inactivar:hover:not(:disabled) {
+  background: #fef3c7;
+}
+.empleados-estado-opcion.baja {
+  background: #fef2f2;
+  color: #b91c1c;
+  border-color: #fca5a5;
+}
+.empleados-estado-opcion.baja:hover:not(:disabled) {
+  background: #fee2e2;
+}
+.empleados-estado-opcion.reactivar {
+  background: #f0fdf4;
+  color: #15803d;
+  border-color: #86efac;
+}
+.empleados-estado-opcion.reactivar:hover:not(:disabled) {
+  background: #dcfce7;
+}
+@media (max-width: 480px) {
+  .empleados-estado-opciones {
+    grid-template-columns: 1fr;
+  }
+}
+
+.empleados-cuenta-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+.empleados-cuenta-form {
+  display: grid;
+  gap: 14px;
+}
+.empleados-cuenta-actions button {
+  max-width: 100%;
+}
+
+/* Ventanas de asociación de cuentas y formularios */
+.empleados-modal.saga-modal {
+  max-height: calc(100dvh - 24px);
+}
+.empleados-modal > .saga-modal-body {
+  min-height: 0;
+  overflow-y: auto;
+  flex: 1;
+}
+.empleados-cuenta-form {
+  display: grid;
+  gap: 14px;
+  margin-top: 12px;
+}
+.empleados-cuenta-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+.empleados-modal .saga-modal-footer {
+  flex-shrink: 0;
+}
+
+/* Alta de empleado: cuenta desplegable dentro del formulario */
+.empleados-cuenta-alta {
+  border: 1px solid #dbe4ef;
+  border-radius: 12px;
+  padding: 16px;
+  margin: 0;
+  min-width: 0;
+}
+.empleados-cuenta-alta legend {
+  font-weight: 700;
+  padding: 0 6px;
+}
+.empleados-cuenta-alta p {
+  color: #64748b;
+  font-size: 13px;
+  margin: 4px 0 14px;
+}
+.empleados-cuenta-eleccion {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+.empleados-cuenta-eleccion label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.empleados-cuenta-alta-campos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  padding: 14px;
+  border: 1px solid #dbeafe;
+  background: #f8fbff;
+  border-radius: 10px;
+}
+.empleados-cuenta-alta-campos .saga-form-group {
+  min-width: 0;
+}
+@media (max-width: 600px) {
+  .empleados-cuenta-alta-campos {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Filtros y paginación: no modifican el scroll del layout principal */
+.empleados-filtros-head,
+.empleados-listado-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.empleados-filtros-head h2,
+.empleados-listado-head h2 {
+  margin: 0;
+}
+.empleados-filtros-grid {
+  display: grid;
+  grid-template-columns: minmax(210px, 2fr) repeat(3, minmax(140px, 1fr));
+  gap: 14px;
+  align-items: end;
+}
+.empleados-filtros-grid .saga-form-group {
+  min-width: 0;
+}
+.empleados-filtros-grid .saga-input {
+  width: 100%;
+  min-width: 0;
+}
+.empleados-resultados,
+.empleados-rango {
+  color: #64748b;
+  font-size: 13px;
+}
+.empleados-paginacion {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-top: 16px;
+}
+.empleados-por-pagina,
+.empleados-paginas {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 13px;
+  color: #475569;
+}
+.empleados-por-pagina .saga-input {
+  width: auto;
+  min-width: 68px;
+  padding: 7px;
+}
+.empleados-paginas button {
+  border: 1px solid #cbd5e1;
+  background: white;
+  border-radius: 8px;
+  padding: 8px 12px;
+  color: #1e293b;
+  cursor: pointer;
+}
+.empleados-paginas button:hover:not(:disabled) {
+  background: #eff6ff;
+  border-color: #93c5fd;
+}
+.empleados-paginas button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+@media (max-width: 1100px) {
+  .empleados-filtros-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 600px) {
+  .empleados-filtros-grid {
+    grid-template-columns: 1fr;
+  }
+  .empleados-filtros-head,
+  .empleados-listado-head {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .empleados-paginacion {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+/* Historial de auditoría */
+.empleados-historial-tabla {
+  min-width: 760px;
+}
+.empleados-historial-paginacion {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 18px;
+}
+.empleados-historial-paginacion button {
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  border-radius: 8px;
+  padding: 8px 12px;
+  cursor: pointer;
+}
+.empleados-historial-paginacion button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Comparación de cambios del historial */
+.empleados-ver-cambios {
+  border: 1px solid #93c5fd;
+  background: #eff6ff;
+  color: #1d4ed8;
+  border-radius: 8px;
+  padding: 7px 10px;
+  font: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.empleados-ver-cambios:hover {
+  background: #dbeafe;
+}
+.empleados-sin-cambios {
+  color: #94a3b8;
+  font-size: 12px;
+}
+.empleados-cambios-fila > td {
+  background: #f8fafc;
+  padding: 12px !important;
+}
+.empleados-cambios-panel {
+  border: 1px solid #dbe4ef;
+  background: #fff;
+  border-radius: 10px;
+  padding: 14px;
+}
+.empleados-cambios-panel > strong {
+  display: block;
+  margin-bottom: 10px;
+}
+.empleados-cambios-scroll {
+  overflow-x: auto;
+}
+.empleados-cambios-tabla {
+  border-collapse: collapse;
+  width: 100%;
+  min-width: 450px;
+}
+.empleados-cambios-tabla th,
+.empleados-cambios-tabla td {
+  padding: 10px;
+  text-align: left;
+  border-bottom: 1px solid #e5e7eb;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  max-width: 260px;
+}
+.empleados-cambios-tabla th {
+  color: #475569;
+  background: #f1f5f9;
+}
+/* Modal de historial más amplio */
+.empleados-modal-historial.saga-modal {
+  width: min(1100px, calc(100vw - 48px));
+  max-width: 1100px;
+}
+
+/* Tabla adaptada al ancho del modal */
+.empleados-modal-historial .empleados-historial-tabla {
+  width: 100%;
+  min-width: 0;
+  table-layout: auto;
+}
+
+/* Evitar que el contenido genere scroll horizontal */
+.empleados-modal-historial .empleados-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+/* Mejor distribución del contenido */
+.empleados-modal-historial .empleados-historial-tabla th,
+.empleados-modal-historial .empleados-historial-tabla td {
+  padding: 12px 10px;
+  overflow-wrap: anywhere;
+}
+
+/* Adaptación para celulares */
+@media (max-width: 700px) {
+  .empleados-modal-historial.saga-modal {
+    width: calc(100vw - 20px);
+  }
+
+  .empleados-modal-historial .empleados-historial-tabla {
+    min-width: 700px;
+  }
+}

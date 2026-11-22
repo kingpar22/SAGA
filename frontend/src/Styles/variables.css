@@ -1,0 +1,88 @@
+:root {
+  --saga-primary: #2563eb;
+  --saga-primary-hover: #1d4ed8;
+  --saga-primary-disabled: #93c5fd;
+  --saga-primary-soft: #dbeafe;
+  --saga-primary-border: #93c5fd;
+
+  --saga-info: #0ea5e9;
+  --saga-info-hover: #0284c7;
+  --saga-info-soft: #bae6fd;
+  --saga-info-soft-hover: #7dd3fc;
+  --saga-info-text: #075985;
+  --saga-info-text-hover: #0c4a6e;
+  --saga-info-border: #38bdf8;
+
+  --saga-success: #22c55e;
+  --saga-success-hover: #16a34a;
+  --saga-success-soft: #dcfce7;
+  --saga-success-text: #166534;
+
+  --saga-warning: #f59e0b;
+  --saga-warning-soft: #fef3c7;
+  --saga-warning-soft-hover: #fde68a;
+  --saga-warning-text: #b45309;
+  --saga-warning-border: #fcd34d;
+
+  --saga-danger: #ef4444;
+  --saga-danger-hover: #dc2626;
+  --saga-danger-soft: #fee2e2;
+  --saga-danger-soft-hover: #fecaca;
+  --saga-danger-text: #b91c1c;
+  --saga-danger-border: #fca5a5;
+
+  --saga-purple: #7c3aed;
+  --saga-purple-hover: #6d28d9;
+  --saga-purple-soft: #ede9fe;
+  --saga-purple-soft-hover: #ddd6fe;
+  --saga-purple-text: #6d28d9;
+  --saga-purple-border: #c4b5fd;
+
+  --saga-indigo: #6366f1;
+  --saga-indigo-hover: #4f46e5;
+  --saga-indigo-soft: #e0e7ff;
+  --saga-indigo-soft-hover: #c7d2fe;
+  --saga-indigo-text: #4338ca;
+  --saga-indigo-border: #a5b4fc;
+
+  --saga-rose: #f43f5e;
+  --saga-rose-hover: #e11d48;
+  --saga-rose-soft: #ffe4e6;
+  --saga-rose-soft-hover: #fecdd3;
+  --saga-rose-text: #be123c;
+  --saga-rose-text-hover: #9f1239;
+  --saga-rose-border: #fda4af;
+  --saga-rose-border-hover: #fb7185;
+
+  --saga-text: #111827;
+  --saga-text-secondary: #374151;
+  --saga-text-muted: #6b7280;
+  --saga-text-light: #9ca3af;
+
+  --saga-bg: #f5f7fb;
+  --saga-bg-card: #ffffff;
+  --saga-bg-soft: #f9fafb;
+  --saga-bg-muted: #f3f4f6;
+
+  --saga-border: #e5e7eb;
+  --saga-border-light: #eef0f3;
+  --saga-border-input: #d1d5db;
+
+  --saga-radius-sm: 8px;
+  --saga-radius-md: 10px;
+  --saga-radius-lg: 16px;
+  --saga-radius-pill: 999px;
+
+  --saga-shadow-card: 0 4px 18px rgba(0, 0, 0, 0.04);
+  --saga-shadow-modal: 0 24px 60px rgba(0, 0, 0, 0.22);
+  --saga-shadow-primary: 0 4px 10px rgba(37, 99, 235, 0.22);
+
+  --saga-transition-fast: 0.18s ease;
+  --saga-control-height: 42px;
+
+  --saga-space-xs: 6px;
+  --saga-space-sm: 10px;
+  --saga-space-md: 16px;
+  --saga-space-lg: 24px;
+  --saga-space-xl: 32px;
+}

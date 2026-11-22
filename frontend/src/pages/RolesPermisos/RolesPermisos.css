@@ -1,0 +1,628 @@
+/* ==========================================
+   PÁGINA
+========================================== */
+.roles-permisos-page {
+    width: 100%;
+    max-width: 1200px;
+    margin: 0 auto;
+}
+.roles-permisos-header {
+    margin-bottom: 20px;
+}
+.roles-permisos-seccion {
+    display: inline-block;
+    margin-bottom: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    opacity: 0.65;
+}
+.roles-permisos-header h1 {
+    margin: 0;
+    font-size: 28px;
+    font-weight: 700;
+}
+.roles-permisos-header p {
+    margin: 7px 0 0;
+    font-size: 15px;
+    opacity: 0.7;
+}
+/* ==========================================
+   CONTENEDOR PRINCIPAL
+========================================== */
+.roles-permisos-contenedor {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 14px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+    overflow: hidden;
+}
+/* ==========================================
+   PARTE SUPERIOR
+========================================== */
+.roles-permisos-superior {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 20px 24px;
+    border-bottom: 1px solid #e5e7eb;
+    background: #ffffff;
+}
+.roles-permisos-selector {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    width: 100%;
+    max-width: 420px;
+}
+.roles-permisos-selector label {
+    font-size: 13px;
+    font-weight: 600;
+}
+.roles-permisos-resumen {
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+    white-space: nowrap;
+    color: #6b7280;
+    font-size: 13px;
+}
+.roles-permisos-resumen strong {
+    color: #111827;
+    font-size: 22px;
+}
+/* ==========================================
+   EDITOR
+========================================== */
+.roles-permisos-editor {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+.roles-permisos-editor-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 18px 24px;
+    border-bottom: 1px solid #e5e7eb;
+}
+.roles-permisos-editor-header h2 {
+    margin: 0;
+    font-size: 19px;
+}
+.roles-permisos-editor-header p {
+    margin: 5px 0 0;
+    color: #6b7280;
+    font-size: 13px;
+}
+/* ==========================================
+   BUSCADOR
+========================================== */
+.roles-permisos-buscador {
+    position: relative;
+    width: 100%;
+    max-width: 320px;
+}
+.roles-permisos-buscador > i {
+    position: absolute;
+    top: 50%;
+    left: 13px;
+    transform: translateY(-50%);
+    color: #9ca3af;
+    font-size: 13px;
+    pointer-events: none;
+}
+.roles-permisos-buscador button {
+    position: absolute;
+    top: 50%;
+    right: 7px;
+    width: 28px;
+    height: 28px;
+    transform: translateY(-50%);
+    background: transparent;
+    border: 0;
+    border-radius: 6px;
+    color: #6b7280;
+    cursor: pointer;
+}
+/* ==========================================
+   ÁREA DE SCROLL DE PERMISOS
+========================================== */
+.roles-permisos-scroll {
+    width: 100%;
+    height: 500px;
+    min-height: 0;
+
+    box-sizing: border-box;
+    padding: 20px 24px;
+
+    background: #f9fafb;
+
+    overflow-y: auto;
+    overflow-x: hidden;
+
+    overscroll-behavior: contain;
+
+    scrollbar-width: thin;
+    scrollbar-color: #d1d5db transparent;
+}
+/* ==========================================
+   MÓDULOS
+========================================== */
+.roles-permisos-modulo {
+    margin-bottom: 24px;
+}
+.roles-permisos-modulo:last-child {
+    margin-bottom: 0;
+}
+.roles-permisos-modulo-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+}
+.roles-permisos-modulo-header h3 {
+    margin: 0;
+    color: #374151;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+.roles-permisos-modulo-header span {
+    padding: 3px 8px;
+    background: #e5e7eb;
+    border-radius: 20px;
+    color: #6b7280;
+    font-size: 11px;
+    font-weight: 600;
+}
+/* ==========================================
+   LISTA
+========================================== */
+.roles-permisos-lista {
+    display: grid;
+    grid-template-columns:
+        repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+/* ==========================================
+   PERMISO
+========================================== */
+.roles-permisos-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 62px;
+    box-sizing: border-box;
+    padding: 11px 14px;
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 9px;
+    cursor: pointer;
+    transition:
+        border-color 0.15s ease,
+        background-color 0.15s ease,
+        box-shadow 0.15s ease;
+}
+.roles-permisos-item:hover {
+    border-color: #cbd5e1;
+    box-shadow:
+        0 1px 4px
+        rgba(0, 0, 0, 0.04);
+}
+.roles-permisos-item.asignado {
+    background: #f4fbff;
+    border-color: #b8def1;
+}
+.roles-permisos-item.asignado:hover {
+    border-color: #8fcbe7;
+}
+/* ==========================================
+   CHECKBOX
+========================================== */
+.roles-permisos-item input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    margin: 0;
+    accent-color: #111827;
+    cursor: pointer;
+}
+/* ==========================================
+   INFORMACIÓN
+========================================== */
+.roles-permisos-item-info {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+.roles-permisos-item-info strong {
+    color: #374151;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.35;
+}
+.roles-permisos-item-info > span {
+    margin-top: 3px;
+    color: #9ca3af;
+    font-size: 11px;
+    word-break: break-word;
+}
+/* ==========================================
+   RESERVADO
+========================================== */
+.roles-permisos-item.reservado {
+    background: #f3f4f6;
+    border-style: dashed;
+    opacity: 0.72;
+    cursor: not-allowed;
+}
+.roles-permisos-item.reservado input {
+    cursor: not-allowed;
+}
+.roles-permisos-bloqueado {
+    display: inline-block;
+    margin-left: 7px !important;
+    color: #6b7280 !important;
+    font-size: 10px !important;
+    font-weight: 600;
+}
+/* ==========================================
+   BARRA INFERIOR
+========================================== */
+.roles-permisos-acciones {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    padding: 15px 24px;
+    background: #ffffff;
+    border-top: 1px solid #e5e7eb;
+}
+.roles-permisos-cambios {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: #6b7280;
+    font-size: 12px;
+}
+.roles-permisos-cambios .fa-circle {
+    font-size: 7px;
+}
+.roles-permisos-cambios.pendiente {
+    color: #374151;
+    font-weight: 600;
+}
+/* ==========================================
+   BOTONES
+========================================== */
+.roles-permisos-botones {
+    display: flex;
+    gap: 9px;
+}
+/* ==========================================
+   MENSAJES
+========================================== */
+.roles-permisos-exito {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 14px 24px 0;
+    padding: 11px 14px;
+    background: #f0fdf4;
+    border: 1px solid #bbf7d0;
+    border-radius: 8px;
+    color: #166534;
+    font-size: 13px;
+}
+.roles-permisos-error {
+    padding: 12px 14px;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    border-radius: 8px;
+    color: #991b1b;
+    font-size: 13px;
+}
+.roles-permisos-mensaje {
+    margin: 14px 24px 0;
+}
+/* ==========================================
+   ESTADO VACÍO
+========================================== */
+.roles-permisos-vacio {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 230px;
+    padding: 30px;
+    text-align: center;
+}
+.roles-permisos-vacio-interno {
+    min-height: 360px;
+}
+.roles-permisos-vacio i {
+    margin-bottom: 13px;
+    font-size: 34px;
+    opacity: 0.55;
+}
+.roles-permisos-vacio h3 {
+    margin: 0;
+    font-size: 18px;
+}
+.roles-permisos-vacio p {
+    margin: 7px 0 0;
+    color: #6b7280;
+    font-size: 13px;
+}
+/* ==========================================
+   SIN RESULTADOS
+========================================== */
+.roles-permisos-sin-resultados {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 260px;
+    color: #6b7280;
+    text-align: center;
+}
+.roles-permisos-sin-resultados i {
+    margin-bottom: 12px;
+    font-size: 28px;
+    opacity: 0.45;
+}
+.roles-permisos-sin-resultados strong {
+    color: #374151;
+}
+.roles-permisos-sin-resultados span {
+    margin-top: 5px;
+    font-size: 12px;
+}
+/* ==========================================
+   TABLET
+========================================== */
+@media (max-width: 900px) {
+    .roles-permisos-lista {
+        grid-template-columns: 1fr;
+    }
+    .roles-permisos-scroll {
+        height: 50vh;
+    }
+}
+/* ==========================================
+   CELULAR
+========================================== */
+@media (max-width: 768px) {
+    .roles-permisos-page {
+        max-width: 100%;
+    }
+    .roles-permisos-header h1 {
+        font-size: 23px;
+    }
+    .roles-permisos-header p {
+        font-size: 13px;
+    }
+    .roles-permisos-superior {
+        align-items: stretch;
+        flex-direction: column;
+        padding: 16px;
+    }
+    .roles-permisos-selector {
+        max-width: 100%;
+    }
+    .roles-permisos-resumen {
+        justify-content: flex-end;
+    }
+    .roles-permisos-editor-header {
+        align-items: stretch;
+        flex-direction: column;
+        padding: 16px;
+    }
+    .roles-permisos-buscador {
+        max-width: 100%;
+    }
+    .roles-permisos-scroll {
+        height: 48vh;
+        padding: 16px;
+    }
+    .roles-permisos-acciones {
+        align-items: stretch;
+        flex-direction: column;
+        padding: 13px 16px;
+    }
+    .roles-permisos-botones {
+        width: 100%;
+    }
+    .roles-permisos-exito,
+    .roles-permisos-mensaje {
+        margin-left: 16px;
+        margin-right: 16px;
+    }
+}
+/* ==========================================
+   CELULAR PEQUEÑO
+========================================== */
+@media (max-width: 480px) {
+    .roles-permisos-scroll {
+        height: 45vh;
+        padding: 12px;
+    }
+    .roles-permisos-item {
+        min-height: 58px;
+        padding: 10px 12px;
+    }
+    .roles-permisos-botones {
+        flex-direction: column-reverse;
+    }
+    }
+/* ==================================================
+   AJUSTE DE ALTURA - ROLES Y PERMISOS
+   LAPTOP / ESCRITORIO
+================================================== */
+
+@media (min-width: 769px) {
+
+    .roles-permisos-page {
+        height: calc(100vh - 112px);
+        min-height: 0;
+
+        display: flex;
+        flex-direction: column;
+
+        overflow: hidden;
+    }
+
+    .roles-permisos-header {
+        flex-shrink: 0;
+    }
+
+    .roles-permisos-contenedor {
+        flex: 1;
+        min-height: 0;
+
+        display: flex;
+        flex-direction: column;
+
+        overflow: hidden;
+    }
+
+    .roles-permisos-superior {
+        flex-shrink: 0;
+    }
+
+    .roles-permisos-editor {
+        flex: 1;
+        min-height: 0;
+
+        display: flex;
+        flex-direction: column;
+
+        overflow: hidden;
+    }
+
+    .roles-permisos-editor-header {
+        flex-shrink: 0;
+    }
+
+    .roles-permisos-scroll {
+        flex: 1;
+        min-height: 0;
+
+        /* Quitamos la altura fija anterior */
+        height: auto;
+
+        overflow-y: auto;
+        overflow-x: hidden;
+
+        overscroll-behavior: contain;
+    }
+
+    .roles-permisos-acciones {
+        flex-shrink: 0;
+    }
+}
+
+/* ==================================================
+   AJUSTES VISUALES SAGA - ROLES Y PERMISOS
+================================================== */
+
+/* Buscador: espacio real para lupa y botón limpiar */
+.roles-permisos-buscador .saga-input {
+    width: 100%;
+    min-height: 42px;
+    padding-left: 42px !important;
+    padding-right: 42px !important;
+}
+
+.roles-permisos-buscador > i {
+    left: 15px;
+    z-index: 2;
+    color: #38bdf8;
+    font-size: 14px;
+}
+
+.roles-permisos-buscador button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 2;
+}
+
+/* Tarjetas de permisos: más profundidad y color */
+.roles-permisos-item {
+    background: #f8fbff;
+    border-color: #dbe7f3;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.035);
+}
+
+.roles-permisos-item:hover {
+    background: #f0f9ff;
+    border-color: #7dd3fc;
+    box-shadow: 0 4px 10px rgba(14, 165, 233, 0.08);
+    transform: translateY(-1px);
+}
+
+.roles-permisos-item.asignado {
+    background: #e0f2fe;
+    border-color: #7dd3fc;
+    box-shadow: 0 2px 7px rgba(14, 165, 233, 0.10);
+}
+
+.roles-permisos-item.asignado:hover {
+    background: #d7effd;
+    border-color: #38bdf8;
+}
+
+.roles-permisos-item input[type="checkbox"] {
+    accent-color: #2563eb;
+}
+
+/* El permiso reservado sigue siendo visualmente neutro */
+.roles-permisos-item.reservado,
+.roles-permisos-item.reservado:hover {
+    background: #f3f4f6;
+    border-color: #d1d5db;
+    box-shadow: none;
+    transform: none;
+}
+
+/* Aviso de cambios pendientes */
+.roles-permisos-cambios {
+    min-height: 34px;
+    padding: 7px 11px;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    transition:
+        background-color 0.18s ease,
+        border-color 0.18s ease,
+        color 0.18s ease,
+        box-shadow 0.18s ease;
+}
+
+.roles-permisos-cambios.pendiente {
+    color: #92400e;
+    background: #fef3c7;
+    border-color: #fcd34d;
+    font-weight: 700;
+    box-shadow: 0 2px 7px rgba(245, 158, 11, 0.10);
+}
+
+.roles-permisos-cambios.pendiente .fa-circle {
+    color: #f59e0b;
+    font-size: 8px;
+}
+
+/* En móvil el aviso conserva presencia sin desbordar */
+@media (max-width: 768px) {
+    .roles-permisos-cambios {
+        width: fit-content;
+        max-width: 100%;
+    }
+}
+
