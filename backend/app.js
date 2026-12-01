@@ -97,4 +97,5 @@ app.use("/api/configuracion/general", configuracionGeneralRoutes);
 app.use("/api/promesas-pago", promesaPagoRoutes);
 app.use("/api/cortes", corteMasivoRoutes);
 app.use("/api/finanzas", finanzasRoutes);
+app.use("/api/inventario", inventarioRoutes);
 module.exports = app;

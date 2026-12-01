@@ -1,30 +1,162 @@
-*, *::before, *::after { box-sizing: border-box; }
-html, body, #root { width: 100%; min-width: 0; min-height: 100%; margin: 0; }
-html { -webkit-text-size-adjust: 100%; }
-body { margin: 0; background: var(--saga-bg); color: var(--saga-text); font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-button, input, select, textarea { font: inherit; }
-button { border: 0; }
-a { color: inherit; text-decoration: none; }
-img, svg { max-width: 100%; }
-button:disabled { cursor: not-allowed; }
-::selection { background: var(--saga-primary-soft); color: var(--saga-text); }
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
 
-* { scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
-*::-webkit-scrollbar { width: 7px; height: 7px; }
-*::-webkit-scrollbar-track { background: transparent; }
-*::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: var(--saga-radius-pill); }
-*::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+html,
+body,
+#root {
+  width: 100%;
+  min-width: 0;
+  min-height: 100%;
+  margin: 0;
+}
 
-.saga-card { width: 100%; background: var(--saga-bg-card); border: 1px solid var(--saga-border); border-radius: var(--saga-radius-lg); box-shadow: var(--saga-shadow-card); }
-.saga-text-primary { color: var(--saga-text); }
-.saga-text-secondary { color: var(--saga-text-secondary); }
-.saga-text-muted { color: var(--saga-text-muted); }
-.saga-text-danger { color: var(--saga-danger-text); }
-.saga-text-success { color: var(--saga-success-text); }
+html {
+  -webkit-text-size-adjust: 100%;
+}
 
-:focus-visible { outline: 3px solid rgba(37, 99, 235, 0.18); outline-offset: 2px; }
+body {
+  margin: 0;
+  background: var(--saga-bg);
+  color: var(--saga-text);
+  font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
 
-@media (max-width: 768px) { html, body, #root { min-width: 320px; } }
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button {
+  border: 0;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+img,
+svg {
+  max-width: 100%;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+::selection {
+  background: var(--saga-primary-soft);
+  color: var(--saga-text);
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: var(--saga-radius-pill);
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+.saga-card {
+  width: 100%;
+  background: var(--saga-bg-card);
+  border: 1px solid var(--saga-border);
+  border-radius: var(--saga-radius-lg);
+  box-shadow: var(--saga-shadow-card);
+}
+
+.saga-text-primary {
+  color: var(--saga-text);
+}
+
+.saga-text-secondary {
+  color: var(--saga-text-secondary);
+}
+
+.saga-text-muted {
+  color: var(--saga-text-muted);
+}
+
+.saga-text-danger {
+  color: var(--saga-danger-text);
+}
+
+.saga-text-success {
+  color: var(--saga-success-text);
+}
+
+:focus-visible {
+  outline: 3px solid rgba(37, 99, 235, 0.18);
+  outline-offset: 2px;
+}
+
+@media (max-width: 768px) {
+
+  html,
+  body,
+  #root {
+    min-width: 320px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Encabezado reutilizable para tarjetas y secciones */
+.saga-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.saga-section-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--saga-text);
+}
+
+.saga-section-subtitle {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: var(--saga-text-secondary);
+}
+
+/* Grid global de KPIs compactos */
+.saga-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 14px;
 }

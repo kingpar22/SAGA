@@ -1,101 +1,79 @@
 /* eslint-disable react-hooks/set-state-in-effect */
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { API_URL } from "../../servicios/api.js";
+import { apiRequest } from "../../servicios/apiClient.js";
+import { usePermisos } from "../../hooks/usePermisos.js";
+import { formatoFechaHora, formatoMoneda } from "../../utils/formatters.js";
 
-function formatoMoneda(valor) {
-  return new Intl.NumberFormat("es-MX", {
-    style: "currency",
-    currency: "MXN",
-    minimumFractionDigits: 2,
-  }).format(Number(valor || 0));
-}
+const FORM_INICIAL = {
+  codigo: "",
+  nombre: "",
+  categoria: "ONU_ONT",
+  marca: "",
+  modelo: "",
+  numero_serie: "",
+  stock_actual: "1",
+  stock_minimo: "2",
+  costo_unitario: "0",
+  ubicacion_almacen: "Almacén principal",
+};
 
 function Inventario() {
+  const { puede } = usePermisos();
+  const puedeModificar = puede("inventario.modificar");
+
   const [items, setItems] = useState([]);
   const [movimientos, setMovimientos] = useState([]);
   const [busqueda, setBusqueda] = useState("");
   const [categoriaFiltro, setCategoriaFiltro] = useState("TODAS");
+  const [estadoFiltro, setEstadoFiltro] = useState("TODOS");
   const [cargando, setCargando] = useState(false);
+  const [guardando, setGuardando] = useState(false);
   const [mensaje, setMensaje] = useState(null);
+  const [formItem, setFormItem] = useState(FORM_INICIAL);
 
-  const [formItem, setFormItem] = useState({
-    codigo: "",
-    nombre: "",
-    categoria: "ONU_ONT",
-    marca: "",
-    modelo: "",
-    numero_serie: "",
-    stock_actual: "1",
-    stock_minimo: "2",
-    costo_unitario: "0",
-    ubicacion_almacen: "Almacén principal",
-  });
+  const cargarDatos = useCallback(async ({ limpiarMensaje = true } = {}) => {
+    setCargando(true);
+    if (limpiarMensaje) setMensaje(null);
 
-  const fetchApi = useCallback(async (ruta, opciones = {}) => {
-    const token = sessionStorage.getItem("saga_token");
-    const res = await fetch(`${API_URL}${ruta}`, {
-      credentials: "include",
-      ...opciones,
-      headers: {
-        "Content-Type": "application/json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        ...(opciones.headers || {}),
-      },
-    });
-
-    const contentType = res.headers.get("content-type") || "";
-    const texto = await res.text();
-
-    // eslint-disable-next-line no-useless-assignment
-    let data = null;
-    if (contentType.includes("application/json") && texto) {
-      try {
-        data = JSON.parse(texto);
-      } catch {
-        throw new Error(`JSON inválido recibido desde ${res.url} (HTTP ${res.status})`);
-      }
-    } else if (!res.ok) {
-      throw new Error(
-        `Error HTTP ${res.status} al consultar ${ruta} (respuesta no JSON)`
-      );
-    } else {
-      throw new Error(
-        `Respuesta inesperada no JSON desde ${ruta}. Verifica API_URL y la ruta del backend.`
-      );
+    try {
+      const [dataItems, dataMov] = await Promise.all([
+        apiRequest("/inventario/items"),
+        apiRequest("/inventario/movimientos"),
+      ]);
+      setItems(dataItems.items || []);
+      setMovimientos(dataMov.movimientos || []);
+    } catch (err) {
+      setMensaje({ tipo: "error", texto: err.message });
+    } finally {
+      setCargando(false);
     }
-
-    if (!res.ok || data?.ok === false) {
-      throw new Error(data?.mensaje || `Error HTTP ${res.status} en inventario`);
-    }
-
-    return data;
   }, []);
-
-  const cargarDatos = useCallback(
-    async ({ limpiarMensaje = true } = {}) => {
-      setCargando(true);
-      if (limpiarMensaje) {
-        setMensaje(null);
-      }
-      try {
-        const [dataItems, dataMov] = await Promise.all([
-          fetchApi("/inventario/items"),
-          fetchApi("/inventario/movimientos"),
-        ]);
-        setItems(dataItems.items || []);
-        setMovimientos(dataMov.movimientos || []);
-      } catch (err) {
-        setMensaje({ tipo: "error", texto: err.message });
-      } finally {
-        setCargando(false);
-      }
-    },
-    [fetchApi]
-  );
 
   useEffect(() => {
     cargarDatos({ limpiarMensaje: true });
   }, [cargarDatos]);
+
+  const resumenKpi = useMemo(() => {
+    let unidades = 0;
+    let alertaStock = 0;
+    let valorTotal = 0;
+
+    for (const it of items) {
+      const stock = Number(it.stock_actual || 0);
+      const min = Number(it.stock_minimo || 0);
+      const costo = Number(it.costo_unitario || 0);
+      unidades += stock;
+      valorTotal += stock * costo;
+      if (stock <= min) alertaStock += 1;
+    }
+
+    return {
+      totalSkus: items.length,
+      unidades,
+      alertaStock,
+      valorTotal,
+    };
+  }, [items]);
 
   const itemsFiltrados = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
@@ -103,21 +81,29 @@ function Inventario() {
       if (categoriaFiltro !== "TODAS" && it.categoria !== categoriaFiltro) {
         return false;
       }
+      if (estadoFiltro !== "TODOS" && it.estado !== estadoFiltro) {
+        return false;
+      }
       if (!q) return true;
       return (
         String(it.codigo || "").toLowerCase().includes(q) ||
         String(it.nombre || "").toLowerCase().includes(q) ||
         String(it.numero_serie || "").toLowerCase().includes(q) ||
-        String(it.marca || "").toLowerCase().includes(q)
+        String(it.marca || "").toLowerCase().includes(q) ||
+        String(it.modelo || "").toLowerCase().includes(q) ||
+        String(it.ubicacion_almacen || "").toLowerCase().includes(q)
       );
     });
-  }, [items, busqueda, categoriaFiltro]);
+  }, [items, busqueda, categoriaFiltro, estadoFiltro]);
 
   const handleCrearItem = async (e) => {
     e.preventDefault();
+    if (!puedeModificar) return;
     setMensaje(null);
+    setGuardando(true);
+
     try {
-      const res = await fetchApi("/inventario/items", {
+      const res = await apiRequest("/inventario/items", {
         method: "POST",
         body: JSON.stringify({
           ...formItem,
@@ -126,18 +112,7 @@ function Inventario() {
           costo_unitario: Number(formItem.costo_unitario),
         }),
       });
-      setFormItem({
-        codigo: "",
-        nombre: "",
-        categoria: "ONU_ONT",
-        marca: "",
-        modelo: "",
-        numero_serie: "",
-        stock_actual: "1",
-        stock_minimo: "2",
-        costo_unitario: "0",
-        ubicacion_almacen: "Almacén principal",
-      });
+      setFormItem(FORM_INICIAL);
       await cargarDatos({ limpiarMensaje: false });
       setMensaje({
         tipo: "success",
@@ -145,13 +120,17 @@ function Inventario() {
       });
     } catch (err) {
       setMensaje({ tipo: "error", texto: err.message });
+    } finally {
+      setGuardando(false);
     }
   };
 
   const handleMovimientoRapido = async (itemId, tipo_movimiento) => {
+    if (!puedeModificar) return;
     setMensaje(null);
+
     try {
-      const res = await fetchApi(`/inventario/items/${itemId}/movimientos`, {
+      const res = await apiRequest(`/inventario/items/${itemId}/movimientos`, {
         method: "POST",
         body: JSON.stringify({
           tipo_movimiento,
@@ -159,7 +138,7 @@ function Inventario() {
           motivo:
             tipo_movimiento === "ASIGNACION_CLIENTE"
               ? "Asignación rápida desde panel"
-              : "Entrada/devolución rápida desde panel",
+              : "Entrada rápida desde panel",
         }),
       });
       await cargarDatos({ limpiarMensaje: false });
@@ -184,106 +163,227 @@ function Inventario() {
         </div>
       )}
 
-      <div className="saga-card" style={{ padding: 16 }}>
-        <h3 className="saga-modal-title" style={{ marginBottom: 12 }}>
-          Registrar Equipo / Material
-        </h3>
-        <form onSubmit={handleCrearItem}>
-          <div className="saga-form-row">
-            <div className="saga-form-group">
-              <label>Código</label>
-              <input
-                type="text"
-                className="saga-input"
-                placeholder="Ej. ONU-001"
-                value={formItem.codigo}
-                onChange={(e) => setFormItem({ ...formItem, codigo: e.target.value })}
-                required
-              />
-            </div>
-            <div className="saga-form-group">
-              <label>Nombre / Descripción</label>
-              <input
-                type="text"
-                className="saga-input"
-                placeholder="Ej. ONU GPON XPON Dual Band"
-                value={formItem.nombre}
-                onChange={(e) => setFormItem({ ...formItem, nombre: e.target.value })}
-                required
-              />
-            </div>
-            <div className="saga-form-group">
-              <label>Categoría</label>
-              <select
-                className="saga-select"
-                value={formItem.categoria}
-                onChange={(e) =>
-                  setFormItem({ ...formItem, categoria: e.target.value })
-                }
-              >
-                <option value="ONU_ONT">ONU / ONT</option>
-                <option value="ROUTER">Router</option>
-                <option value="ANTENA">Antena</option>
-                <option value="CABLE_FIBRA">Cable / Fibra</option>
-                <option value="HERRAMIENTA">Herramienta</option>
-                <option value="OTRO">Otro</option>
-              </select>
-            </div>
+      {/* KPIs de Resumen */}
+      <div className="saga-kpi-strip">
+        <div className="saga-card" style={{ padding: "14px 16px" }}>
+          <div className="saga-text-muted" style={{ fontSize: 11, fontWeight: 800 }}>
+            ARTÍCULOS REGISTRADOS
           </div>
-
-          <div className="saga-form-row">
-            <div className="saga-form-group">
-              <label>Número de serie</label>
-              <input
-                type="text"
-                className="saga-input"
-                value={formItem.numero_serie}
-                onChange={(e) =>
-                  setFormItem({ ...formItem, numero_serie: e.target.value })
-                }
-              />
-            </div>
-            <div className="saga-form-group">
-              <label>Stock inicial</label>
-              <input
-                type="number"
-                min="0"
-                className="saga-input"
-                value={formItem.stock_actual}
-                onChange={(e) =>
-                  setFormItem({ ...formItem, stock_actual: e.target.value })
-                }
-                required
-              />
-            </div>
-            <div className="saga-form-group">
-              <label>Costo unitario</label>
-              <input
-                type="number"
-                step="0.01"
-                min="0"
-                className="saga-input"
-                value={formItem.costo_unitario}
-                onChange={(e) =>
-                  setFormItem({ ...formItem, costo_unitario: e.target.value })
-                }
-              />
-            </div>
+          <div style={{ fontSize: 22, fontWeight: 800, marginTop: 4 }}>
+            {resumenKpi.totalSkus}
           </div>
-
-          <button type="submit" className="saga-btn saga-btn-primary">
-            Agregar al inventario
-          </button>
-        </form>
+        </div>
+        <div className="saga-card" style={{ padding: "14px 16px" }}>
+          <div className="saga-text-muted" style={{ fontSize: 11, fontWeight: 800 }}>
+            UNIDADES EN STOCK
+          </div>
+          <div style={{ fontSize: 22, fontWeight: 800, marginTop: 4 }}>
+            {resumenKpi.unidades}
+          </div>
+        </div>
+        <div className="saga-card" style={{ padding: "14px 16px" }}>
+          <div className="saga-text-muted" style={{ fontSize: 11, fontWeight: 800 }}>
+            STOCK BAJO / AGOTADO
+          </div>
+          <div
+            className={resumenKpi.alertaStock > 0 ? "saga-text-danger" : ""}
+            style={{ fontSize: 22, fontWeight: 800, marginTop: 4 }}
+          >
+            {resumenKpi.alertaStock}
+          </div>
+        </div>
+        <div className="saga-card" style={{ padding: "14px 16px" }}>
+          <div className="saga-text-muted" style={{ fontSize: 11, fontWeight: 800 }}>
+            VALOR EN ALMACÉN
+          </div>
+          <div style={{ fontSize: 22, fontWeight: 800, marginTop: 4 }}>
+            {formatoMoneda(resumenKpi.valorTotal)}
+          </div>
+        </div>
       </div>
 
+      {/* Formulario de Alta */}
+      {puedeModificar && (
+        <div className="saga-card" style={{ padding: 18 }}>
+          <div className="saga-section-header">
+            <div>
+              <h3 className="saga-section-title">Registrar Equipo / Material</h3>
+              <p className="saga-section-subtitle">
+                Alta de equipos ONU, routers, antenas o consumibles de instalación
+              </p>
+            </div>
+          </div>
+
+          <form onSubmit={handleCrearItem}>
+            <div className="saga-form-grid-3">
+              <div className="saga-form-group">
+                <label>Código *</label>
+                <input
+                  type="text"
+                  className="saga-input"
+                  placeholder="Ej. ONU-001"
+                  value={formItem.codigo}
+                  onChange={(e) =>
+                    setFormItem({ ...formItem, codigo: e.target.value })
+                  }
+                  required
+                />
+              </div>
+              <div className="saga-form-group">
+                <label>Nombre / Descripción *</label>
+                <input
+                  type="text"
+                  className="saga-input"
+                  placeholder="Ej. ONU GPON XPON Dual Band"
+                  value={formItem.nombre}
+                  onChange={(e) =>
+                    setFormItem({ ...formItem, nombre: e.target.value })
+                  }
+                  required
+                />
+              </div>
+              <div className="saga-form-group">
+                <label>Categoría</label>
+                <select
+                  className="saga-select"
+                  value={formItem.categoria}
+                  onChange={(e) =>
+                    setFormItem({ ...formItem, categoria: e.target.value })
+                  }
+                >
+                  <option value="ONU_ONT">ONU / ONT</option>
+                  <option value="ROUTER">Router</option>
+                  <option value="ANTENA">Antena</option>
+                  <option value="CABLE_FIBRA">Cable / Fibra</option>
+                  <option value="HERRAMIENTA">Herramienta</option>
+                  <option value="OTRO">Otro</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="saga-form-grid-3">
+              <div className="saga-form-group">
+                <label>Marca</label>
+                <input
+                  type="text"
+                  className="saga-input"
+                  placeholder="Ej. Huawei, TP-Link, Ubiquiti"
+                  value={formItem.marca}
+                  onChange={(e) =>
+                    setFormItem({ ...formItem, marca: e.target.value })
+                  }
+                />
+              </div>
+              <div className="saga-form-group">
+                <label>Modelo</label>
+                <input
+                  type="text"
+                  className="saga-input"
+                  placeholder="Ej. HG8145V5"
+                  value={formItem.modelo}
+                  onChange={(e) =>
+                    setFormItem({ ...formItem, modelo: e.target.value })
+                  }
+                />
+              </div>
+              <div className="saga-form-group">
+                <label>Número de serie</label>
+                <input
+                  type="text"
+                  className="saga-input"
+                  placeholder="Opcional en consumibles"
+                  value={formItem.numero_serie}
+                  onChange={(e) =>
+                    setFormItem({ ...formItem, numero_serie: e.target.value })
+                  }
+                />
+              </div>
+            </div>
+
+            <div className="saga-form-grid-4">
+              <div className="saga-form-group">
+                <label>Stock inicial *</label>
+                <input
+                  type="number"
+                  min="0"
+                  className="saga-input"
+                  value={formItem.stock_actual}
+                  onChange={(e) =>
+                    setFormItem({ ...formItem, stock_actual: e.target.value })
+                  }
+                  required
+                />
+              </div>
+              <div className="saga-form-group">
+                <label>Stock mínimo alerta</label>
+                <input
+                  type="number"
+                  min="0"
+                  className="saga-input"
+                  value={formItem.stock_minimo}
+                  onChange={(e) =>
+                    setFormItem({ ...formItem, stock_minimo: e.target.value })
+                  }
+                />
+              </div>
+              <div className="saga-form-group">
+                <label>Costo unitario</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  className="saga-input"
+                  value={formItem.costo_unitario}
+                  onChange={(e) =>
+                    setFormItem({ ...formItem, costo_unitario: e.target.value })
+                  }
+                />
+              </div>
+              <div className="saga-form-group">
+                <label>Ubicación / Almacén</label>
+                <input
+                  type="text"
+                  className="saga-input"
+                  value={formItem.ubicacion_almacen}
+                  onChange={(e) =>
+                    setFormItem({
+                      ...formItem,
+                      ubicacion_almacen: e.target.value,
+                    })
+                  }
+                />
+              </div>
+            </div>
+
+            <div className="saga-form-actions">
+              <button
+                type="button"
+                className="saga-btn saga-btn-secondary"
+                onClick={() => setFormItem(FORM_INICIAL)}
+                disabled={guardando}
+              >
+                Limpiar
+              </button>
+              <button
+                type="submit"
+                className="saga-btn saga-btn-primary"
+                disabled={guardando}
+              >
+                {guardando ? "Guardando..." : "Agregar al inventario"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Barra de Filtros */}
       <div className="saga-card" style={{ padding: 16 }}>
-        <div className="saga-form-row">
+        <div className="saga-form-grid-3">
           <div className="saga-search">
             <i className="fas fa-search saga-text-muted" />
             <input
               type="text"
-              placeholder="Buscar por código, nombre o serie..."
+              placeholder="Buscar por código, nombre, marca, modelo o serie..."
               value={busqueda}
               onChange={(e) => setBusqueda(e.target.value)}
             />
@@ -301,33 +401,47 @@ function Inventario() {
             <option value="HERRAMIENTA">Herramienta</option>
             <option value="OTRO">Otro</option>
           </select>
+          <select
+            className="saga-select"
+            value={estadoFiltro}
+            onChange={(e) => setEstadoFiltro(e.target.value)}
+          >
+            <option value="TODOS">Todos los estados</option>
+            <option value="DISPONIBLE">Disponible</option>
+            <option value="ASIGNADO">Asignado / Agotado</option>
+            <option value="DANADO">Dañado</option>
+            <option value="BAJA">Baja</option>
+          </select>
         </div>
       </div>
 
+      {/* Tabla de Existencias */}
       <div className="saga-table-container">
         <table className="saga-table">
           <thead>
             <tr>
               <th>Código</th>
               <th>Artículo</th>
+              <th>Marca / Modelo</th>
               <th>Categoría</th>
               <th>Serie</th>
+              <th>Ubicación</th>
               <th className="saga-table-right">Stock</th>
               <th className="saga-table-right">Costo</th>
               <th>Estado</th>
-              <th>Acciones</th>
+              {puedeModificar && <th>Acciones</th>}
             </tr>
           </thead>
           <tbody>
             {cargando ? (
               <tr>
-                <td colSpan={8} className="saga-table-empty">
+                <td colSpan={puedeModificar ? 10 : 9} className="saga-table-empty">
                   Cargando inventario...
                 </td>
               </tr>
             ) : itemsFiltrados.length === 0 ? (
               <tr>
-                <td colSpan={8} className="saga-table-empty">
+                <td colSpan={puedeModificar ? 10 : 9} className="saga-table-empty">
                   Sin artículos registrados.
                 </td>
               </tr>
@@ -336,8 +450,12 @@ function Inventario() {
                 <tr key={it.id}>
                   <td className="saga-table-primary">{it.codigo}</td>
                   <td>{it.nombre}</td>
+                  <td>
+                    {[it.marca, it.modelo].filter(Boolean).join(" ") || "—"}
+                  </td>
                   <td>{it.categoria}</td>
                   <td>{it.numero_serie || "—"}</td>
+                  <td>{it.ubicacion_almacen || "—"}</td>
                   <td className="saga-table-right saga-table-primary">
                     {it.stock_actual}
                   </td>
@@ -355,29 +473,31 @@ function Inventario() {
                       {it.estado}
                     </span>
                   </td>
-                  <td>
-                    <div className="saga-table-actions">
-                      <button
-                        type="button"
-                        className="saga-btn saga-btn-secondary"
-                        style={{ minHeight: 30, padding: "2px 8px" }}
-                        onClick={() => handleMovimientoRapido(it.id, "ENTRADA")}
-                      >
-                        +1 Entrada
-                      </button>
-                      <button
-                        type="button"
-                        className="saga-btn saga-btn-secondary"
-                        style={{ minHeight: 30, padding: "2px 8px" }}
-                        disabled={it.stock_actual <= 0}
-                        onClick={() =>
-                          handleMovimientoRapido(it.id, "ASIGNACION_CLIENTE")
-                        }
-                      >
-                        -1 Asignar
-                      </button>
-                    </div>
-                  </td>
+                  {puedeModificar && (
+                    <td>
+                      <div className="saga-table-actions">
+                        <button
+                          type="button"
+                          className="saga-btn saga-btn-secondary"
+                          style={{ minHeight: 30, padding: "2px 8px" }}
+                          onClick={() => handleMovimientoRapido(it.id, "ENTRADA")}
+                        >
+                          +1 Entrada
+                        </button>
+                        <button
+                          type="button"
+                          className="saga-btn saga-btn-secondary"
+                          style={{ minHeight: 30, padding: "2px 8px" }}
+                          disabled={it.stock_actual <= 0}
+                          onClick={() =>
+                            handleMovimientoRapido(it.id, "ASIGNACION_CLIENTE")
+                          }
+                        >
+                          -1 Asignar
+                        </button>
+                      </div>
+                    </td>
+                  )}
                 </tr>
               ))
             )}
@@ -385,14 +505,18 @@ function Inventario() {
         </table>
       </div>
 
+      {/* Bitácora de Movimientos */}
       <div className="saga-card" style={{ padding: 16 }}>
-        <h4 className="saga-modal-title" style={{ marginBottom: 10 }}>
-          Últimos movimientos ({movimientos.length})
-        </h4>
+        <div className="saga-section-header">
+          <h4 className="saga-section-title">
+            Últimos movimientos ({movimientos.length})
+          </h4>
+        </div>
         <div className="saga-table-container">
           <table className="saga-table">
             <thead>
               <tr>
+                <th>Fecha</th>
                 <th>Artículo</th>
                 <th>Tipo</th>
                 <th className="saga-table-right">Cantidad</th>
@@ -401,17 +525,26 @@ function Inventario() {
               </tr>
             </thead>
             <tbody>
-              {movimientos.slice(0, 15).map((m) => (
-                <tr key={m.id}>
-                  <td className="saga-table-primary">
-                    {m.item_codigo} — {m.item_nombre}
+              {movimientos.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="saga-table-empty">
+                    Sin movimientos registrados.
                   </td>
-                  <td>{m.tipo_movimiento}</td>
-                  <td className="saga-table-right">{m.cantidad}</td>
-                  <td>{m.motivo || "—"}</td>
-                  <td>{m.registrado_por_nombre || "Sistema"}</td>
                 </tr>
-              ))}
+              ) : (
+                movimientos.slice(0, 15).map((m) => (
+                  <tr key={m.id}>
+                    <td>{formatoFechaHora(m.created_at || m.fecha_movimiento)}</td>
+                    <td className="saga-table-primary">
+                      {m.item_codigo} — {m.item_nombre}
+                    </td>
+                    <td>{m.tipo_movimiento}</td>
+                    <td className="saga-table-right">{m.cantidad}</td>
+                    <td>{m.motivo || "—"}</td>
+                    <td>{m.registrado_por_nombre || "Sistema"}</td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>

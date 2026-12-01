@@ -2,6 +2,17 @@
 
 const pool = require("../../config/database");
 
+const CATEGORIAS_VALIDAS = [
+  "ONU_ONT",
+  "ROUTER",
+  "ANTENA",
+  "CABLE_FIBRA",
+  "HERRAMIENTA",
+  "OTRO",
+];
+
+const ESTADOS_VALIDOS = ["DISPONIBLE", "ASIGNADO", "DANADO", "BAJA"];
+
 async function listarItems({ q = "", categoria = "", estado = "" } = {}) {
   const condiciones = [];
   const params = [];
@@ -35,8 +46,11 @@ async function listarItems({ q = "", categoria = "", estado = "" } = {}) {
 async function crearItem(datos) {
   const codigo = String(datos.codigo || "").trim().toUpperCase();
   const nombre = String(datos.nombre || "").trim();
-  const categoria = String(datos.categoria || "OTRO").trim().toUpperCase();
+  const categoriaRaw = String(datos.categoria || "OTRO").trim().toUpperCase();
+  const categoria = CATEGORIAS_VALIDAS.includes(categoriaRaw) ? categoriaRaw : "OTRO";
   const stockInicial = Number(datos.stock_actual ?? 0);
+  const stockMinimo = Number(datos.stock_minimo ?? 1);
+  const costoUnitario = Number(datos.costo_unitario ?? 0);
 
   if (!codigo || !nombre) {
     const err = new Error("El código y el nombre del artículo son obligatorios");
@@ -44,11 +58,30 @@ async function crearItem(datos) {
     throw err;
   }
 
-  if (!Number.isFinite(stockInicial) || stockInicial < 0) {
-    const err = new Error("El stock inicial no puede ser negativo");
+  if (!Number.isInteger(stockInicial) || stockInicial < 0) {
+    const err = new Error("El stock inicial debe ser un entero mayor o igual a 0");
     err.status = 400;
     throw err;
   }
+
+  if (!Number.isInteger(stockMinimo) || stockMinimo < 0) {
+    const err = new Error("El stock mínimo debe ser un entero mayor o igual a 0");
+    err.status = 400;
+    throw err;
+  }
+
+  if (!Number.isFinite(costoUnitario) || costoUnitario < 0) {
+    const err = new Error("El costo unitario no puede ser negativo");
+    err.status = 400;
+    throw err;
+  }
+
+  const estadoSolicitado = String(datos.estado || "").trim().toUpperCase();
+  const estadoInicial = ESTADOS_VALIDOS.includes(estadoSolicitado)
+    ? estadoSolicitado
+    : stockInicial > 0
+    ? "DISPONIBLE"
+    : "ASIGNADO";
 
   const conn = await pool.getConnection();
   try {
@@ -68,9 +101,9 @@ async function crearItem(datos) {
         datos.numero_serie?.trim() || null,
         datos.mac_address?.trim() || null,
         stockInicial,
-        Number(datos.stock_minimo ?? 1),
-        Number(datos.costo_unitario ?? 0),
-        stockInicial > 0 ? datos.estado || "DISPONIBLE" : datos.estado || "ASIGNADO",
+        stockMinimo,
+        costoUnitario,
+        estadoInicial,
         datos.ubicacion_almacen?.trim() || null,
         datos.notas?.trim() || null,
       ]
@@ -152,7 +185,6 @@ async function registrarMovimiento(itemId, payload) {
 
     if (tipo === "ENTRADA" || tipo === "DEVOLUCION") {
       delta = cantidad;
-      if (item.estado === "ASIGNADO" && delta > 0) nuevoEstado = "DISPONIBLE";
     } else if (
       tipo === "SALIDA" ||
       tipo === "ASIGNACION_CLIENTE" ||
@@ -173,7 +205,7 @@ async function registrarMovimiento(itemId, payload) {
       throw err;
     }
 
-    if (nuevoStock === 0 && tipo === "ASIGNACION_CLIENTE") {
+    if (nuevoStock === 0 && !["DANADO", "BAJA"].includes(item.estado)) {
       nuevoEstado = "ASIGNADO";
     } else if (nuevoStock > 0 && item.estado === "ASIGNADO") {
       nuevoEstado = "DISPONIBLE";
@@ -221,8 +253,14 @@ async function listarMovimientos(itemId = null) {
   const params = [];
   let whereSql = "";
   if (itemId) {
+    const id = Number(itemId);
+    if (!Number.isSafeInteger(id) || id <= 0) {
+      const err = new Error("ID de artículo inválido");
+      err.status = 400;
+      throw err;
+    }
     whereSql = "WHERE m.item_id = ?";
-    params.push(Number(itemId));
+    params.push(id);
   }
 
   const [rows] = await pool.query(

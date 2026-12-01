@@ -2,7 +2,8 @@
 import { useEffect, useState } from "react";
 import Sidebar from "../../componentes/Layout/Sidebar";
 import Topbar from "../../componentes/Layout/Topbar";
-import StatCard from "../../Componentes/dashboard/StatCard";
+import StatCard from "../../componentes/dashboard/StatCard";
+import { API_URL } from "../../servicios/api.js";
 import Clientes from "../Clientes/Clientes";
 import Finanzas from "../Finanzas/Finanzas";
 import Inventario from "../Inventario/Inventario";
@@ -16,6 +17,14 @@ import ConfiguracionGeneral from "../Configuracion/ConfiguracionGeneral";
 import "./Dashboard.css";
 
 const ROLES_ADMIN = ["ADMIN", "ADMINISTRADOR", "SUPERADMIN"];
+
+function formatoMoneda(valor) {
+  return new Intl.NumberFormat("es-MX", {
+    style: "currency",
+    currency: "MXN",
+    minimumFractionDigits: 2,
+  }).format(Number(valor || 0));
+}
 
 function Dashboard({ onLogout, usuario }) {
   const permisos = Array.isArray(usuario?.permisos) ? usuario.permisos : [];
@@ -78,6 +87,9 @@ function Dashboard({ onLogout, usuario }) {
   const [modalCambiosAbierto, setModalCambiosAbierto] = useState(false);
   const [accionPendiente, setAccionPendiente] = useState(null);
 
+  const [kpis, setKpis] = useState(null);
+  const [cargandoKpis, setCargandoKpis] = useState(false);
+
   useEffect(() => {
     if (paginaActual !== paginaVisible) {
       setPaginaActual("dashboard");
@@ -87,6 +99,41 @@ function Dashboard({ onLogout, usuario }) {
       setAccionPendiente(null);
     }
   }, [paginaActual, paginaVisible]);
+
+  useEffect(() => {
+    if (paginaVisible !== "dashboard") return;
+    const token = sessionStorage.getItem("saga_token");
+    if (!token) return;
+
+    let cancelado = false;
+    setCargandoKpis(true);
+
+    const baseApi = String(API_URL || "").replace(/\/+$/, "");
+    const prefijo = baseApi.endsWith("/api") ? baseApi : `${baseApi}/api`;
+
+    fetch(`${prefijo}/finanzas/resumen-dashboard`, {
+      credentials: "include",
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then((res) => res.json())
+      .then((data) => {
+        if (!cancelado && data?.ok) {
+          setKpis(data.kpis);
+        }
+      })
+      .catch((err) => {
+        if (!cancelado) {
+          console.error("Error cargando KPIs del dashboard:", err);
+        }
+      })
+      .finally(() => {
+        if (!cancelado) setCargandoKpis(false);
+      });
+
+    return () => {
+      cancelado = true;
+    };
+  }, [paginaVisible]);
 
   useEffect(() => {
     const protegerSalidaNavegador = (e) => {
@@ -210,26 +257,54 @@ function Dashboard({ onLogout, usuario }) {
               <section className="stats-grid">
                 <StatCard
                   titulo="Clientes activos"
-                  valor="218"
-                  descripcion="Clientes registrados"
+                  valor={
+                    cargandoKpis && !kpis
+                      ? "..."
+                      : String(kpis?.clientes_activos ?? 0)
+                  }
+                  descripcion={
+                    kpis
+                      ? `De ${kpis.total_clientes} registrados (${kpis.clientes_suspendidos} suspendidos)`
+                      : "Clientes registrados"
+                  }
                   icono="fas fa-users"
                 />
                 <StatCard
-                  titulo="Pagos del mes"
-                  valor="184"
-                  descripcion="Pagos registrados"
+                  titulo="Cobros de hoy"
+                  valor={
+                    cargandoKpis && !kpis
+                      ? "..."
+                      : String(kpis?.pagos_hoy ?? 0)
+                  }
+                  descripcion={
+                    kpis
+                      ? `${kpis.promesas_vigentes} promesa(s) vigente(s)`
+                      : "Pagos confirmados hoy"
+                  }
                   icono="fas fa-money-bill-wave"
                 />
                 <StatCard
-                  titulo="Ingresos del mes"
-                  valor="$42,850"
-                  descripcion="Ingresos registrados"
+                  titulo="Ingresos de hoy"
+                  valor={
+                    cargandoKpis && !kpis
+                      ? "..."
+                      : formatoMoneda(kpis?.total_cobrado_hoy)
+                  }
+                  descripcion="Recaudado en el día"
                   icono="fas fa-chart-line"
                 />
                 <StatCard
-                  titulo="Clientes con adeudo"
-                  valor="34"
-                  descripcion="Requieren seguimiento"
+                  titulo="Saldo exigible"
+                  valor={
+                    cargandoKpis && !kpis
+                      ? "..."
+                      : formatoMoneda(kpis?.saldo_exigible_total)
+                  }
+                  descripcion={
+                    kpis
+                      ? `${kpis.cargos_vencidos} cargo(s) vencido(s)`
+                      : "Cargos por cobrar"
+                  }
                   icono="fas fa-triangle-exclamation"
                 />
               </section>

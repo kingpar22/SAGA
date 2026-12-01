@@ -132,6 +132,73 @@ async function getUltimosPagos(req, res) {
   }
 }
 
+const getResumenDashboard = async (req, res) => {
+  try {
+    const [[clientesStats]] = await pool.query(`
+      SELECT
+        COUNT(*) AS total_clientes,
+        SUM(CASE WHEN estado = 'ACTIVO' THEN 1 ELSE 0 END) AS clientes_activos,
+        SUM(CASE WHEN estado = 'SUSPENDIDO' THEN 1 ELSE 0 END) AS clientes_suspendidos
+      FROM clientes
+    `);
+
+    const [[carteraStats]] = await pool.query(`
+      SELECT
+        COALESCE(SUM(saldo_pendiente), 0) AS saldo_exigible_total,
+        SUM(CASE WHEN estado = 'VENCIDO' THEN 1 ELSE 0 END) AS cargos_vencidos
+      FROM cargos
+      WHERE estado IN ('PENDIENTE', 'PARCIAL', 'VENCIDO')
+    `);
+
+    const [[ingresosHoy]] = await pool.query(`
+      SELECT
+        COUNT(*) AS pagos_hoy,
+        COALESCE(SUM(monto_total), 0) AS total_cobrado_hoy
+      FROM pagos
+      WHERE estado = 'CONFIRMADO'
+        AND DATE(fecha_pago) = CURDATE()
+    `);
+
+    const [[promesasStats]] = await pool.query(`
+      SELECT
+        SUM(CASE WHEN estado = 'VIGENTE' THEN 1 ELSE 0 END) AS promesas_vigentes,
+        SUM(CASE WHEN estado = 'PENDIENTE' THEN 1 ELSE 0 END) AS promesas_por_autorizar
+      FROM promesas_pago
+    `);
+
+    return res.json({
+      ok: true,
+      kpis: {
+        total_clientes: Number(clientesStats?.total_clientes || 0),
+        clientes_activos: Number(clientesStats?.clientes_activos || 0),
+        clientes_suspendidos: Number(clientesStats?.clientes_suspendidos || 0),
+        saldo_exigible_total: Number(carteraStats?.saldo_exigible_total || 0),
+        cargos_vencidos: Number(carteraStats?.cargos_vencidos || 0),
+        pagos_hoy: Number(ingresosHoy?.pagos_hoy || 0),
+        total_cobrado_hoy: Number(ingresosHoy?.total_cobrado_hoy || 0),
+        promesas_vigentes: Number(promesasStats?.promesas_vigentes || 0),
+        promesas_por_autorizar: Number(promesasStats?.promesas_por_autorizar || 0),
+      },
+    });
+  } catch (error) {
+    console.error("Error obteniendo KPIs del dashboard:", error);
+    return res.status(500).json({
+      ok: false,
+      mensaje: "Error interno al obtener resumen del panel",
+    });
+  }
+};
+
+
+module.exports = {
+  getContexto,
+  getEstadoCuenta,
+  postRegistrarPago,
+  postReversarPago,
+  getUltimosPagos,
+  getResumenDashboard,
+};
+
 module.exports = {
   getContexto,
   getEstadoCuenta,
