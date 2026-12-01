@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import Sidebar from "../../componentes/Layout/Sidebar";
 import Topbar from "../../componentes/Layout/Topbar";
-import StatCard from "../../componentes/dashboard/StatCard";
+import StatCard from "../../componentes/dashboard/StatCard.jsx";
 import { API_URL } from "../../servicios/api.js";
 import Clientes from "../Clientes/Clientes";
 import Finanzas from "../Finanzas/Finanzas";

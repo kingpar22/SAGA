@@ -243,3 +243,26 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Estados de validación por campo */
+.saga-input.is-invalid,
+.saga-select.is-invalid,
+.saga-textarea.is-invalid {
+  border-color: var(--saga-danger, #dc2626);
+  background-color: #fef2f2;
+}
+
+.saga-input.is-invalid:focus,
+.saga-select.is-invalid:focus,
+.saga-textarea.is-invalid:focus {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.14);
+}
+
+.saga-field-error {
+  display: block;
+  margin-top: 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--saga-danger, #dc2626);
+}

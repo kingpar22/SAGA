@@ -5,6 +5,11 @@ const router = express.Router();
 
 const { verificarToken } = require("../../middleware/authMiddleware");
 const { requerirPermiso } = require("../../middleware/permisoMiddleware");
+const { validarRequest } = require("../../middleware/validarRequest");
+const {
+  validarCrearItem,
+  validarMovimientoItem,
+} = require("../../validators/Inventario/inventarioValidator");
 
 const {
   getItems,
@@ -13,28 +18,20 @@ const {
   getMovimientos,
 } = require("../../controllers/Inventario/inventarioController");
 
-const validarIdPositivo = (req, res, next) => {
-  const id = Number(req.params.id);
-  if (!Number.isSafeInteger(id) || id <= 0) {
-    return res.status(400).json({
-      ok: false,
-      mensaje: "ID de artículo no válido",
-    });
-  }
-  return next();
-};
-
 router.use(verificarToken);
 
-// Consulta y registro de artículos
 router.get("/items", requerirPermiso("inventario.ver"), getItems);
-router.post("/items", requerirPermiso("inventario.modificar"), postItem);
+router.post(
+  "/items",
+  requerirPermiso("inventario.modificar"),
+  validarRequest(validarCrearItem),
+  postItem
+);
 
-// Registro e historial de movimientos
 router.post(
   "/items/:id/movimientos",
   requerirPermiso("inventario.modificar"),
-  validarIdPositivo,
+  validarRequest(validarMovimientoItem),
   postMovimiento
 );
 router.get("/movimientos", requerirPermiso("inventario.ver"), getMovimientos);

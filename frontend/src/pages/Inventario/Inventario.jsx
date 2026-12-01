@@ -1,7 +1,14 @@
-/* eslint-disable react-hooks/set-state-in-effect */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { apiRequest } from "../../servicios/apiClient.js";
 import { usePermisos } from "../../hooks/usePermisos.js";
+import { useFormSaga } from "../../hooks/useFormSaga.js";
+import {
+  validarCodigo,
+  validarEnteroNoNegativo,
+  validarLongitud,
+  validarMontoPositivo,
+  validarRequerido,
+} from "../../utils/validadores.js";
 import { formatoFechaHora, formatoMoneda } from "../../utils/formatters.js";
 
 const FORM_INICIAL = {
@@ -29,7 +36,15 @@ function Inventario() {
   const [cargando, setCargando] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [mensaje, setMensaje] = useState(null);
-  const [formItem, setFormItem] = useState(FORM_INICIAL);
+
+  const {
+    valores: formItem,
+    errores: erroresForm,
+    setErrores: setErroresForm,
+    setCampo,
+    validar,
+    resetForm,
+  } = useFormSaga(FORM_INICIAL);
 
   const cargarDatos = useCallback(async ({ limpiarMensaje = true } = {}) => {
     setCargando(true);
@@ -50,6 +65,7 @@ function Inventario() {
   }, []);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     cargarDatos({ limpiarMensaje: true });
   }, [cargarDatos]);
 
@@ -100,8 +116,40 @@ function Inventario() {
     e.preventDefault();
     if (!puedeModificar) return;
     setMensaje(null);
-    setGuardando(true);
 
+    const esValido = validar({
+      codigo: [validarCodigo(formItem.codigo)],
+      nombre: [
+        validarRequerido(formItem.nombre, "El nombre"),
+        validarLongitud(formItem.nombre, {
+          min: 3,
+          max: 150,
+          etiqueta: "El nombre",
+        }),
+      ],
+      stock_actual: [
+        validarEnteroNoNegativo(formItem.stock_actual, {
+          etiqueta: "El stock inicial",
+        }),
+      ],
+      stock_minimo: [
+        validarEnteroNoNegativo(formItem.stock_minimo, {
+          requerido: false,
+          etiqueta: "El stock mínimo",
+        }),
+      ],
+      costo_unitario: [
+        validarMontoPositivo(formItem.costo_unitario, {
+          permitirCero: true,
+          requerido: false,
+          etiqueta: "El costo unitario",
+        }),
+      ],
+    });
+
+    if (!esValido) return;
+
+    setGuardando(true);
     try {
       const res = await apiRequest("/inventario/items", {
         method: "POST",
@@ -112,13 +160,16 @@ function Inventario() {
           costo_unitario: Number(formItem.costo_unitario),
         }),
       });
-      setFormItem(FORM_INICIAL);
+      resetForm(FORM_INICIAL);
       await cargarDatos({ limpiarMensaje: false });
       setMensaje({
         tipo: "success",
         texto: res.mensaje || "Artículo registrado en inventario",
       });
     } catch (err) {
+      if (err.data?.errores) {
+        setErroresForm(err.data.errores);
+      }
       setMensaje({ tipo: "error", texto: err.message });
     } finally {
       setGuardando(false);
@@ -214,42 +265,40 @@ function Inventario() {
             </div>
           </div>
 
-          <form onSubmit={handleCrearItem}>
+          <form onSubmit={handleCrearItem} noValidate>
             <div className="saga-form-grid-3">
               <div className="saga-form-group">
                 <label>Código *</label>
                 <input
                   type="text"
-                  className="saga-input"
+                  className={`saga-input ${erroresForm.codigo ? "is-invalid" : ""}`}
                   placeholder="Ej. ONU-001"
                   value={formItem.codigo}
-                  onChange={(e) =>
-                    setFormItem({ ...formItem, codigo: e.target.value })
-                  }
-                  required
+                  onChange={(e) => setCampo("codigo", e.target.value)}
                 />
+                {erroresForm.codigo && (
+                  <span className="saga-field-error">{erroresForm.codigo}</span>
+                )}
               </div>
               <div className="saga-form-group">
                 <label>Nombre / Descripción *</label>
                 <input
                   type="text"
-                  className="saga-input"
+                  className={`saga-input ${erroresForm.nombre ? "is-invalid" : ""}`}
                   placeholder="Ej. ONU GPON XPON Dual Band"
                   value={formItem.nombre}
-                  onChange={(e) =>
-                    setFormItem({ ...formItem, nombre: e.target.value })
-                  }
-                  required
+                  onChange={(e) => setCampo("nombre", e.target.value)}
                 />
+                {erroresForm.nombre && (
+                  <span className="saga-field-error">{erroresForm.nombre}</span>
+                )}
               </div>
               <div className="saga-form-group">
                 <label>Categoría</label>
                 <select
                   className="saga-select"
                   value={formItem.categoria}
-                  onChange={(e) =>
-                    setFormItem({ ...formItem, categoria: e.target.value })
-                  }
+                  onChange={(e) => setCampo("categoria", e.target.value)}
                 >
                   <option value="ONU_ONT">ONU / ONT</option>
                   <option value="ROUTER">Router</option>
@@ -269,9 +318,7 @@ function Inventario() {
                   className="saga-input"
                   placeholder="Ej. Huawei, TP-Link, Ubiquiti"
                   value={formItem.marca}
-                  onChange={(e) =>
-                    setFormItem({ ...formItem, marca: e.target.value })
-                  }
+                  onChange={(e) => setCampo("marca", e.target.value)}
                 />
               </div>
               <div className="saga-form-group">
@@ -281,22 +328,25 @@ function Inventario() {
                   className="saga-input"
                   placeholder="Ej. HG8145V5"
                   value={formItem.modelo}
-                  onChange={(e) =>
-                    setFormItem({ ...formItem, modelo: e.target.value })
-                  }
+                  onChange={(e) => setCampo("modelo", e.target.value)}
                 />
               </div>
               <div className="saga-form-group">
                 <label>Número de serie</label>
                 <input
                   type="text"
-                  className="saga-input"
+                  className={`saga-input ${
+                    erroresForm.numero_serie ? "is-invalid" : ""
+                  }`}
                   placeholder="Opcional en consumibles"
                   value={formItem.numero_serie}
-                  onChange={(e) =>
-                    setFormItem({ ...formItem, numero_serie: e.target.value })
-                  }
+                  onChange={(e) => setCampo("numero_serie", e.target.value)}
                 />
+                {erroresForm.numero_serie && (
+                  <span className="saga-field-error">
+                    {erroresForm.numero_serie}
+                  </span>
+                )}
               </div>
             </div>
 
@@ -306,25 +356,36 @@ function Inventario() {
                 <input
                   type="number"
                   min="0"
-                  className="saga-input"
+                  step="1"
+                  className={`saga-input ${
+                    erroresForm.stock_actual ? "is-invalid" : ""
+                  }`}
                   value={formItem.stock_actual}
-                  onChange={(e) =>
-                    setFormItem({ ...formItem, stock_actual: e.target.value })
-                  }
-                  required
+                  onChange={(e) => setCampo("stock_actual", e.target.value)}
                 />
+                {erroresForm.stock_actual && (
+                  <span className="saga-field-error">
+                    {erroresForm.stock_actual}
+                  </span>
+                )}
               </div>
               <div className="saga-form-group">
                 <label>Stock mínimo alerta</label>
                 <input
                   type="number"
                   min="0"
-                  className="saga-input"
+                  step="1"
+                  className={`saga-input ${
+                    erroresForm.stock_minimo ? "is-invalid" : ""
+                  }`}
                   value={formItem.stock_minimo}
-                  onChange={(e) =>
-                    setFormItem({ ...formItem, stock_minimo: e.target.value })
-                  }
+                  onChange={(e) => setCampo("stock_minimo", e.target.value)}
                 />
+                {erroresForm.stock_minimo && (
+                  <span className="saga-field-error">
+                    {erroresForm.stock_minimo}
+                  </span>
+                )}
               </div>
               <div className="saga-form-group">
                 <label>Costo unitario</label>
@@ -332,12 +393,17 @@ function Inventario() {
                   type="number"
                   step="0.01"
                   min="0"
-                  className="saga-input"
+                  className={`saga-input ${
+                    erroresForm.costo_unitario ? "is-invalid" : ""
+                  }`}
                   value={formItem.costo_unitario}
-                  onChange={(e) =>
-                    setFormItem({ ...formItem, costo_unitario: e.target.value })
-                  }
+                  onChange={(e) => setCampo("costo_unitario", e.target.value)}
                 />
+                {erroresForm.costo_unitario && (
+                  <span className="saga-field-error">
+                    {erroresForm.costo_unitario}
+                  </span>
+                )}
               </div>
               <div className="saga-form-group">
                 <label>Ubicación / Almacén</label>
@@ -345,12 +411,7 @@ function Inventario() {
                   type="text"
                   className="saga-input"
                   value={formItem.ubicacion_almacen}
-                  onChange={(e) =>
-                    setFormItem({
-                      ...formItem,
-                      ubicacion_almacen: e.target.value,
-                    })
-                  }
+                  onChange={(e) => setCampo("ubicacion_almacen", e.target.value)}
                 />
               </div>
             </div>
@@ -359,7 +420,7 @@ function Inventario() {
               <button
                 type="button"
                 className="saga-btn saga-btn-secondary"
-                onClick={() => setFormItem(FORM_INICIAL)}
+                onClick={() => resetForm(FORM_INICIAL)}
                 disabled={guardando}
               >
                 Limpiar
