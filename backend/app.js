@@ -15,7 +15,7 @@ const configuracionGeneralRoutes = require("./src/routes/Configuracion/configura
 const promesaPagoRoutes = require("./src/routes/PromesasPago/promesaPagoRoutes");
 const corteMasivoRoutes = require("./src/routes/Cortes/corteMasivoRoutes");
 const finanzasRoutes = require("./src/routes/Finanzas/finanzasRoutes");
-
+const inventarioRoutes = require("./src/routes/Inventario/inventarioRoutes");
 const app = express();
 
 // ==========================================

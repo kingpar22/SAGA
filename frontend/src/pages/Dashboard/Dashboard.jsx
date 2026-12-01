@@ -5,6 +5,7 @@ import Topbar from "../../componentes/Layout/Topbar";
 import StatCard from "../../Componentes/dashboard/StatCard";
 import Clientes from "../Clientes/Clientes";
 import Finanzas from "../Finanzas/Finanzas";
+import Inventario from "../Inventario/Inventario";
 import Plantillas from "../Plantillas/Plantillas";
 import Usuarios from "../Usuarios/Usuarios";
 import RolesPermisos from "../RolesPermisos/RolesPermisos";
@@ -14,6 +15,8 @@ import Sesiones from "../Sesiones/Sesiones";
 import ConfiguracionGeneral from "../Configuracion/ConfiguracionGeneral";
 import "./Dashboard.css";
 
+const ROLES_ADMIN = ["ADMIN", "ADMINISTRADOR", "SUPERADMIN"];
+
 function Dashboard({ onLogout, usuario }) {
   const permisos = Array.isArray(usuario?.permisos) ? usuario.permisos : [];
   const roles = Array.isArray(usuario?.roles) ? usuario.roles : [];
@@ -22,41 +25,44 @@ function Dashboard({ onLogout, usuario }) {
     claves.some((clave) => permisos.includes(clave));
 
   const esAdministrador = roles.some((rol) =>
-    ["ADMINISTRADOR", "SUPERADMIN"].includes(
-      typeof rol === "string" ? rol : rol?.codigo,
-    ),
+    ROLES_ADMIN.includes(typeof rol === "string" ? rol : rol?.codigo),
   );
 
   const puedeAcceder = (pagina) => {
     switch (pagina) {
       case "usuarios":
-        return tienePermiso("usuarios.ver");
+        return tienePermiso("usuarios.ver") || esAdministrador;
       case "roles":
       case "roles-permisos":
-        return tienePermiso("roles.administrar");
+        return tienePermiso("roles.administrar") || esAdministrador;
       case "sesiones":
         return esAdministrador;
       case "clientes":
-        return tienePermiso(
-          "clientes.ver",
-          "clientes.crear",
-          "clientes.editar",
+        return (
+          tienePermiso("clientes.ver", "clientes.crear", "clientes.editar") ||
+          esAdministrador
         );
       case "finanzas":
-        return tienePermiso(
-          "pagos.ver",
-          "pagos.registrar",
-          "pagos.reversar",
-          "cargos.ver",
-          "promesas.crear",
+        return (
+          tienePermiso(
+            "pagos.ver",
+            "pagos.registrar",
+            "pagos.reversar",
+            "cargos.ver",
+            "cargos.crear",
+            "cargos.cancelar",
+            "promesas.crear",
+          ) || esAdministrador
         );
       case "inventario":
-        return tienePermiso("inventario.ver", "inventario.modificar");
+        return (
+          tienePermiso("inventario.ver", "inventario.modificar") || esAdministrador
+        );
       case "configuracion-empresa":
-        return tienePermiso("configuracion.ver");
+        return tienePermiso("configuracion.ver") || esAdministrador;
       case "empleados":
       case "planes":
-        return tienePermiso("cortes.simular");
+        return tienePermiso("cortes.simular") || esAdministrador;
       case "plantillas":
         return esAdministrador;
       default:
@@ -137,6 +143,9 @@ function Dashboard({ onLogout, usuario }) {
     });
   };
 
+  const nombreUsuario =
+    usuario?.nombre || usuario?.username || "Administrador";
+
   return (
     <div className="dashboard-layout">
       <Sidebar
@@ -165,6 +174,8 @@ function Dashboard({ onLogout, usuario }) {
             <Clientes />
           ) : paginaVisible === "finanzas" ? (
             <Finanzas />
+          ) : paginaVisible === "inventario" ? (
+            <Inventario />
           ) : paginaVisible === "plantillas" ? (
             <Plantillas />
           ) : paginaVisible === "usuarios" ? (
@@ -188,7 +199,7 @@ function Dashboard({ onLogout, usuario }) {
               <section className="dashboard-welcome">
                 <div>
                   <span>Panel principal</span>
-                  <h2>¡Bienvenido, Administrador!</h2>
+                  <h2>¡Bienvenido, {nombreUsuario}!</h2>
                   <p>
                     Consulta y administra la información de S.A.G.A. desde un
                     solo lugar.

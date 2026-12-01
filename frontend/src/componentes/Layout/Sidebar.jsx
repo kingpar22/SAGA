@@ -3,35 +3,35 @@ import { useEffect, useState } from "react";
 import "./Sidebar.css";
 import LogoutConfirm from "./LogoutConfirm.jsx";
 
+const ROLES_ADMIN = ["ADMIN", "ADMINISTRADOR", "SUPERADMIN"];
+const GRUPOS_CON_SUBMENU = [
+  "clientes",
+  "finanzas",
+  "usuarios",
+  "empleados",
+  "inventario",
+  "planes",
+];
+
+function grupoDePagina(pagina) {
+  if (["usuarios", "roles-permisos", "sesiones"].includes(pagina)) {
+    return "usuarios";
+  }
+  return pagina;
+}
+
 function Sidebar({ abierto, onLogout, onNavigate, paginaActual }) {
   const [submenuAbierto, setSubmenuAbierto] = useState("");
   const [confirmarSalida, setConfirmarSalida] = useState(false);
 
-  const grupoDePagina = (pagina) => {
-    if (["usuarios", "roles-permisos", "sesiones"].includes(pagina)) {
-      return "usuarios";
-    }
-    return pagina;
-  };
-
-  const gruposConSubmenu = [
-    "clientes",
-    "finanzas",
-    "usuarios",
-    "empleados",
-    "inventario",
-    "planes",
-  ];
-
   useEffect(() => {
     const grupo = grupoDePagina(paginaActual);
-    setSubmenuAbierto(gruposConSubmenu.includes(grupo) ? grupo : "");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    setSubmenuAbierto(GRUPOS_CON_SUBMENU.includes(grupo) ? grupo : "");
   }, [paginaActual]);
 
   const navegar = (pagina) => {
     const grupo = grupoDePagina(pagina);
-    setSubmenuAbierto(gruposConSubmenu.includes(grupo) ? grupo : "");
+    setSubmenuAbierto(GRUPOS_CON_SUBMENU.includes(grupo) ? grupo : "");
     onNavigate(pagina);
   };
 
@@ -50,13 +50,11 @@ function Sidebar({ abierto, onLogout, onNavigate, paginaActual }) {
   const roles = Array.isArray(usuario.roles) ? usuario.roles : [];
 
   const esAdministrador = roles.some((rol) =>
-    ["ADMINISTRADOR", "SUPERADMIN"].includes(
-      typeof rol === "string" ? rol : rol?.codigo,
-    ),
+    ROLES_ADMIN.includes(typeof rol === "string" ? rol : rol?.codigo),
   );
 
   const tiene = (...claves) =>
-    claves.some((clave) => permisos.includes(clave));
+    esAdministrador || claves.some((clave) => permisos.includes(clave));
 
   const menu = [
     {
@@ -85,6 +83,8 @@ function Sidebar({ abierto, onLogout, onNavigate, paginaActual }) {
         "pagos.registrar",
         "pagos.reversar",
         "cargos.ver",
+        "cargos.crear",
+        "cargos.cancelar",
         "promesas.crear",
       ),
       sub: "Gestión financiera",
@@ -95,16 +95,15 @@ function Sidebar({ abierto, onLogout, onNavigate, paginaActual }) {
       pagina: "usuarios",
       titulo: "Usuarios",
       icono: "fa-user-shield",
-      visible:
-        tiene(
-          "usuarios.ver",
-          "usuarios.crear",
-          "usuarios.editar",
-          "usuarios.estado",
-          "usuarios.password",
-          "usuarios.eliminar",
-          "roles.administrar",
-        ) || esAdministrador,
+      visible: tiene(
+        "usuarios.ver",
+        "usuarios.crear",
+        "usuarios.editar",
+        "usuarios.estado",
+        "usuarios.password",
+        "usuarios.eliminar",
+        "roles.administrar",
+      ),
       opciones: [
         {
           pagina: "usuarios",
