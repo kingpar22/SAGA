@@ -1,8 +1,6 @@
-
 "use strict";
 
 const pool = require("../../config/database");
-
 const {
   registrarAuditoria,
 } = require("../../services/auditoria/auditoriaService");
@@ -15,15 +13,10 @@ const errorHttp = (status, mensaje) =>
 // ======================================================
 
 function fechaValida(valor) {
-  if (
-    typeof valor !== "string" ||
-    !/^\d{4}-\d{2}-\d{2}$/.test(valor)
-  ) {
+  if (typeof valor !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(valor)) {
     return false;
   }
-
   const fecha = new Date(`${valor}T00:00:00Z`);
-
   return (
     !Number.isNaN(fecha.getTime()) &&
     fecha.toISOString().slice(0, 10) === valor
@@ -41,11 +34,7 @@ function diasDelMes(anio, mes) {
 }
 
 function fechaCorte(anio, mes, dia) {
-  const diaReal = Math.min(
-    dia,
-    diasDelMes(anio, mes)
-  );
-
+  const diaReal = Math.min(dia, diasDelMes(anio, mes));
   return (
     `${anio}-` +
     `${String(mes).padStart(2, "0")}-` +
@@ -58,10 +47,7 @@ function cortesElegibles(hoy, diaCorte) {
   const cortes = [];
 
   for (const desplazamiento of [-1, 0, 1]) {
-    const fecha = new Date(
-      Date.UTC(anio, mes - 1 + desplazamiento, 1)
-    );
-
+    const fecha = new Date(Date.UTC(anio, mes - 1 + desplazamiento, 1));
     const corte = fechaCorte(
       fecha.getUTCFullYear(),
       fecha.getUTCMonth() + 1,
@@ -87,42 +73,34 @@ async function obtenerConfiguracion(conn) {
        AND clave IN (
          'promesas_pago_habilitadas',
          'max_meses_prorroga',
+         'max_dias_prorroga',
          'max_promesas_pago'
        )`
   );
 
-  return Object.fromEntries(
-    filas.map((fila) => [fila.clave, fila.valor])
-  );
+  return Object.fromEntries(filas.map((fila) => [fila.clave, fila.valor]));
 }
 
 function validarHabilitacion(cfg) {
-  if (
-    String(cfg.promesas_pago_habilitadas)
-      .toLowerCase() !== "true"
-  ) {
-    throw errorHttp(
-      409,
-      "Las promesas de pago no están habilitadas"
-    );
+  if (String(cfg.promesas_pago_habilitadas).toLowerCase() !== "true") {
+    throw errorHttp(409, "Las promesas de pago no están habilitadas");
   }
 }
 
-function obtenerMaxMeses(cfg) {
-  const maxMeses = Number(cfg.max_meses_prorroga);
+function obtenerLimitesProrroga(cfg) {
+  const maxMesesRaw = Number(cfg.max_meses_prorroga ?? 6);
+  const maxMeses =
+    Number.isInteger(maxMesesRaw) && maxMesesRaw >= 1
+      ? Math.min(Math.max(maxMesesRaw, 6), 6)
+      : 6;
 
-  if (
-    !Number.isInteger(maxMeses) ||
-    maxMeses < 1 ||
-    maxMeses > 6
-  ) {
-    throw errorHttp(
-      500,
-      "Configuración max_meses_prorroga inválida"
-    );
-  }
+  const maxDiasRaw = Number(cfg.max_dias_prorroga ?? 185);
+  const maxDias =
+    Number.isInteger(maxDiasRaw) && maxDiasRaw >= 1
+      ? Math.max(maxDiasRaw, 185)
+      : 185;
 
-  return maxMeses;
+  return { maxMeses, maxDias };
 }
 
 function limitePorMensualidades(corte, maxMeses) {
@@ -131,34 +109,9 @@ function limitePorMensualidades(corte, maxMeses) {
   }
 
   const [anio, mes, dia] = corte.split("-").map(Number);
+  const fecha = new Date(Date.UTC(anio, mes - 1 + maxMeses - 1, 1));
 
-  const fecha = new Date(
-    Date.UTC(anio, mes - 1 + maxMeses - 1, 1)
-  );
-
-  return fechaCorte(
-    fecha.getUTCFullYear(),
-    fecha.getUTCMonth() + 1,
-    dia
-  );
-}
-
-function fechaSQL(valor) {
-  if (typeof valor === "string") {
-    return valor.slice(0, 10);
-  }
-
-  if (valor instanceof Date) {
-    const anio = valor.getFullYear();
-    const mes = String(valor.getMonth() + 1)
-      .padStart(2, "0");
-    const dia = String(valor.getDate())
-      .padStart(2, "0");
-
-    return `${anio}-${mes}-${dia}`;
-  }
-
-  return null;
+  return fechaCorte(fecha.getUTCFullYear(), fecha.getUTCMonth() + 1, dia);
 }
 
 // ======================================================
@@ -171,40 +124,27 @@ async function solicitarPromesa(req, res) {
 
   try {
     const servicioId = Number(req.body?.servicio_id);
-
     const cargoId =
-      req.body?.cargo_id == null ||
-      req.body.cargo_id === ""
+      req.body?.cargo_id == null || req.body.cargo_id === ""
         ? null
         : Number(req.body.cargo_id);
-
     const fechaLimite = req.body?.fecha_limite;
-
-    const fechaCorteSolicitada =
-      req.body?.fecha_corte ?? null;
-
+    const fechaCorteSolicitada = req.body?.fecha_corte ?? null;
     const motivo =
-      typeof req.body?.motivo === "string"
-        ? req.body.motivo.trim()
-        : "";
-
+      typeof req.body?.motivo === "string" ? req.body.motivo.trim() : "";
     const monto =
       req.body?.monto_comprometido == null ||
       req.body.monto_comprometido === ""
         ? null
         : Number(req.body.monto_comprometido);
 
-    if (
-      !Number.isSafeInteger(servicioId) ||
-      servicioId <= 0
-    ) {
+    if (!Number.isSafeInteger(servicioId) || servicioId <= 0) {
       throw errorHttp(400, "servicio_id inválido");
     }
 
     if (
       cargoId !== null &&
-      (!Number.isSafeInteger(cargoId) ||
-        cargoId <= 0)
+      (!Number.isSafeInteger(cargoId) || cargoId <= 0)
     ) {
       throw errorHttp(400, "cargo_id inválido");
     }
@@ -227,10 +167,7 @@ async function solicitarPromesa(req, res) {
     }
 
     if (motivo.length > 2000) {
-      throw errorHttp(
-        400,
-        "El motivo supera 2000 caracteres"
-      );
+      throw errorHttp(400, "El motivo supera 2000 caracteres");
     }
 
     if (
@@ -239,10 +176,7 @@ async function solicitarPromesa(req, res) {
         monto <= 0 ||
         Math.round(monto * 100) !== monto * 100)
     ) {
-      throw errorHttp(
-        400,
-        "monto_comprometido inválido"
-      );
+      throw errorHttp(400, "monto_comprometido inválido");
     }
 
     if (!req.usuario?.id) {
@@ -273,15 +207,8 @@ async function solicitarPromesa(req, res) {
 
     const servicio = servicios[0];
 
-    if (
-      !["ACTIVO", "SUSPENDIDO"].includes(
-        servicio.estado_codigo
-      )
-    ) {
-      throw errorHttp(
-        409,
-        "El servicio no está en un estado elegible"
-      );
+    if (!["ACTIVO", "SUSPENDIDO"].includes(servicio.estado_codigo)) {
+      throw errorHttp(409, "El servicio no está en un estado elegible");
     }
 
     const diaCorte = Number(servicio.dia_corte);
@@ -292,39 +219,28 @@ async function solicitarPromesa(req, res) {
       diaCorte < 1 ||
       diaCorte > 31
     ) {
-      throw errorHttp(
-        409,
-        "El servicio no tiene un día de corte válido"
-      );
+      throw errorHttp(409, "El servicio no tiene un día de corte válido");
     }
 
     const cfg = await obtenerConfiguracion(conn);
-
     validarHabilitacion(cfg);
 
-    const maxMeses = obtenerMaxMeses(cfg);
+    const { maxMeses, maxDias } = obtenerLimitesProrroga(cfg);
+    const maxPromesas = Number(cfg.max_promesas_pago ?? 1);
 
-    if (Number(cfg.max_promesas_pago) !== 1) {
-      throw errorHttp(
-        500,
-        "Configuración max_promesas_pago debe ser 1 (máximo simultáneo)"
-      );
+    if (!Number.isInteger(maxPromesas) || maxPromesas < 1) {
+      throw errorHttp(500, "Configuración max_promesas_pago inválida");
     }
 
     const [[reloj]] = await conn.query(
-      `SELECT DATE_FORMAT(
-         CURDATE(), '%Y-%m-%d'
-       ) AS hoy`
+      `SELECT DATE_FORMAT(CURDATE(), '%Y-%m-%d') AS hoy`
     );
 
     const hoy = reloj.hoy;
     const cortes = cortesElegibles(hoy, diaCorte);
 
     if (!cortes.length) {
-      throw errorHttp(
-        409,
-        "La solicitud está fuera del periodo permitido"
-      );
+      throw errorHttp(409, "La solicitud está fuera del periodo permitido");
     }
 
     if (
@@ -337,29 +253,21 @@ async function solicitarPromesa(req, res) {
       );
     }
 
-    if (
-      fechaCorteSolicitada === null &&
-      cortes.length > 1
-    ) {
+    if (fechaCorteSolicitada === null && cortes.length > 1) {
       throw errorHttp(
         409,
         `Hay varios periodos posibles. Envía fecha_corte: ${cortes.join(" o ")}`
       );
     }
 
-    const corte =
-      fechaCorteSolicitada ?? cortes[0];
+    const corte = fechaCorteSolicitada ?? cortes[0];
 
-    const fechaMaxima = limitePorMensualidades(
-      corte,
-      maxMeses
-    );
+    const topePorMeses = limitePorMensualidades(corte, maxMeses);
+    const topePorDias = sumarDias(hoy, maxDias);
+    const fechaMaxima = topePorMeses > topePorDias ? topePorMeses : topePorDias;
 
     if (fechaLimite < hoy) {
-      throw errorHttp(
-        400,
-        "La fecha límite no puede ser anterior a hoy"
-      );
+      throw errorHttp(400, "La fecha límite no puede ser anterior a hoy");
     }
 
     if (fechaLimite <= corte) {
@@ -380,32 +288,30 @@ async function solicitarPromesa(req, res) {
       `SELECT id, estado
        FROM promesas_pago
        WHERE servicio_id = ?
-         AND estado IN ('PENDIENTE', 'VIGENTE')
-       LIMIT 1`,
+         AND estado IN ('PENDIENTE', 'VIGENTE')`,
       [servicioId]
     );
 
-    if (existentes.length) {
+    if (existentes.length >= maxPromesas) {
       throw errorHttp(
         409,
-        "El servicio ya tiene una promesa pendiente o vigente"
+        "El servicio ya tiene una promesa pendiente o vigente. Debe cumplirla o cerrarla antes de solicitar otra."
       );
     }
 
-    // Máximo dos solicitudes por servicio y fecha de corte.
-    // Incluye rechazadas y canceladas.
     const [[conteoPeriodo]] = await conn.query(
       `SELECT COUNT(*) AS total
        FROM promesas_pago
        WHERE servicio_id = ?
-         AND fecha_corte_original = ?`,
+         AND fecha_corte_original = ?
+         AND estado NOT IN ('CUMPLIDA', 'CANCELADA')`,
       [servicioId, corte]
     );
 
     if (Number(conteoPeriodo.total) >= 2) {
       throw errorHttp(
         409,
-        "Ya existen dos solicitudes para esta fecha de corte"
+        "Ya se alcanzó el límite de prórrogas permitidas para esta fecha de corte"
       );
     }
 
@@ -431,25 +337,16 @@ async function solicitarPromesa(req, res) {
 
       if (
         Number(cargo.servicio_id) !== servicioId ||
-        Number(cargo.cliente_id) !==
-          Number(servicio.cliente_id)
+        Number(cargo.cliente_id) !== Number(servicio.cliente_id)
       ) {
-        throw errorHttp(
-          409,
-          "El cargo no corresponde al servicio"
-        );
+        throw errorHttp(409, "El cargo no corresponde al servicio");
       }
 
       if (
-        !["PENDIENTE", "PARCIAL", "VENCIDO"].includes(
-          cargo.estado
-        ) ||
+        !["PENDIENTE", "PARCIAL", "VENCIDO"].includes(cargo.estado) ||
         Number(cargo.saldo_pendiente) <= 0
       ) {
-        throw errorHttp(
-          409,
-          "El cargo no tiene saldo pendiente válido"
-        );
+        throw errorHttp(409, "El cargo no tiene saldo pendiente válido");
       }
     }
 
@@ -485,8 +382,7 @@ async function solicitarPromesa(req, res) {
         modulo: "PROMESAS_PAGO",
         entidad: "promesas_pago",
         entidad_id: promesaId,
-        descripcion:
-          "Solicitud de promesa de pago registrada",
+        descripcion: "Solicitud de promesa de pago registrada",
         datos_nuevos: {
           servicio_id: servicioId,
           cargo_id: cargoId,
@@ -505,8 +401,7 @@ async function solicitarPromesa(req, res) {
 
     return res.status(201).json({
       ok: true,
-      mensaje:
-        "Solicitud de promesa registrada correctamente",
+      mensaje: "Solicitud de promesa registrada correctamente",
       promesa: {
         id: promesaId,
         servicio_id: servicioId,
@@ -520,9 +415,7 @@ async function solicitarPromesa(req, res) {
     if (conn && transaccionIniciada) {
       await conn.rollback();
     }
-
     console.error("Error al solicitar promesa:", error);
-
     return res.status(error.status || 500).json({
       ok: false,
       mensaje: error.status
@@ -530,9 +423,7 @@ async function solicitarPromesa(req, res) {
         : "Error interno al registrar la promesa",
     });
   } finally {
-    if (conn) {
-      conn.release();
-    }
+    if (conn) conn.release();
   }
 }
 
@@ -543,14 +434,11 @@ async function solicitarPromesa(req, res) {
 async function listarPromesas(req, res) {
   try {
     const servicioId =
-      req.query.servicio_id == null
-        ? null
-        : Number(req.query.servicio_id);
+      req.query.servicio_id == null ? null : Number(req.query.servicio_id);
 
     if (
       servicioId !== null &&
-      (!Number.isSafeInteger(servicioId) ||
-        servicioId <= 0)
+      (!Number.isSafeInteger(servicioId) || servicioId <= 0)
     ) {
       return res.status(400).json({
         ok: false,
@@ -571,10 +459,7 @@ async function listarPromesas(req, res) {
          p.id,
          p.servicio_id,
          p.cargo_id,
-         DATE_FORMAT(
-           p.fecha_corte_original,
-           '%Y-%m-%d'
-         ) AS fecha_corte_original,
+         DATE_FORMAT(p.fecha_corte_original, '%Y-%m-%d') AS fecha_corte_original,
          p.fecha_promesa,
          p.fecha_limite,
          p.monto_comprometido,
@@ -603,11 +488,7 @@ async function listarPromesas(req, res) {
       promesas,
     });
   } catch (error) {
-    console.error(
-      "Error al consultar promesas:",
-      error
-    );
-
+    console.error("Error al consultar promesas:", error);
     return res.status(500).json({
       ok: false,
       mensaje: "Error interno al consultar promesas",
@@ -615,6 +496,9 @@ async function listarPromesas(req, res) {
   }
 }
 
+// ======================================================
+// AUTORIZAR PROMESA DE PAGO
+// ======================================================
 
 async function autorizarPromesa(req, res) {
   let conn;
@@ -623,48 +507,29 @@ async function autorizarPromesa(req, res) {
   try {
     const promesaId = Number(req.params.id);
 
-    if (
-      !Number.isSafeInteger(promesaId) ||
-      promesaId <= 0
-    ) {
-      throw errorHttp(
-        400,
-        "ID de promesa inválido"
-      );
+    if (!Number.isSafeInteger(promesaId) || promesaId <= 0) {
+      throw errorHttp(400, "ID de promesa inválido");
     }
 
     if (!req.usuario?.id) {
-      throw errorHttp(
-        401,
-        "Sesión no identificada"
-      );
+      throw errorHttp(401, "Sesión no identificada");
     }
 
     conn = await pool.getConnection();
     await conn.beginTransaction();
     transaccionIniciada = true;
 
-    // Primero identificar el servicio.
     const [referencias] = await conn.query(
-      `SELECT servicio_id
-       FROM promesas_pago
-       WHERE id = ?`,
+      `SELECT servicio_id FROM promesas_pago WHERE id = ?`,
       [promesaId]
     );
 
     if (!referencias.length) {
-      throw errorHttp(
-        404,
-        "Promesa de pago no encontrada"
-      );
+      throw errorHttp(404, "Promesa de pago no encontrada");
     }
 
-    const servicioId = Number(
-      referencias[0].servicio_id
-    );
+    const servicioId = Number(referencias[0].servicio_id);
 
-    // Mantener el orden de bloqueo:
-    // primero servicio, después promesa.
     const [servicios] = await conn.query(
       `SELECT
          s.id,
@@ -679,10 +544,7 @@ async function autorizarPromesa(req, res) {
     );
 
     if (!servicios.length) {
-      throw errorHttp(
-        404,
-        "Servicio no encontrado"
-      );
+      throw errorHttp(404, "Servicio no encontrado");
     }
 
     const servicio = servicios[0];
@@ -692,14 +554,8 @@ async function autorizarPromesa(req, res) {
          id,
          servicio_id,
          cargo_id,
-         DATE_FORMAT(
-           fecha_corte_original,
-           '%Y-%m-%d'
-         ) AS fecha_corte_original,
-         DATE_FORMAT(
-           fecha_limite,
-           '%Y-%m-%d'
-         ) AS fecha_limite_dia,
+         DATE_FORMAT(fecha_corte_original, '%Y-%m-%d') AS fecha_corte_original,
+         DATE_FORMAT(fecha_limite, '%Y-%m-%d') AS fecha_limite_dia,
          fecha_limite,
          estado,
          solicitado_por,
@@ -711,17 +567,12 @@ async function autorizarPromesa(req, res) {
     );
 
     if (!promesas.length) {
-      throw errorHttp(
-        404,
-        "Promesa de pago no encontrada"
-      );
+      throw errorHttp(404, "Promesa de pago no encontrada");
     }
 
     const promesa = promesas[0];
 
-    if (
-      Number(promesa.servicio_id) !== servicioId
-    ) {
+    if (Number(promesa.servicio_id) !== servicioId) {
       throw errorHttp(
         409,
         "La promesa cambió de servicio durante la operación"
@@ -729,39 +580,24 @@ async function autorizarPromesa(req, res) {
     }
 
     if (promesa.estado !== "PENDIENTE") {
-      throw errorHttp(
-        409,
-        "Solo se pueden autorizar promesas pendientes"
-      );
+      throw errorHttp(409, "Solo se pueden autorizar promesas pendientes");
     }
 
-    // Validar configuración global.
     const cfg = await obtenerConfiguracion(conn);
-
     validarHabilitacion(cfg);
 
-    const maxMeses = obtenerMaxMeses(cfg);
+    const { maxMeses } = obtenerLimitesProrroga(cfg);
+    const maxPromesas = Number(cfg.max_promesas_pago ?? 1);
 
-    if (Number(cfg.max_promesas_pago) !== 1) {
-      throw errorHttp(
-        500,
-        "Configuración max_promesas_pago debe ser 1 (máximo simultáneo)"
-      );
+    if (!Number.isInteger(maxPromesas) || maxPromesas < 1) {
+      throw errorHttp(500, "Configuración max_promesas_pago inválida");
     }
 
-    if (
-      !["ACTIVO", "SUSPENDIDO"].includes(
-        servicio.estado_codigo
-      )
-    ) {
-      throw errorHttp(
-        409,
-        "El servicio ya no está en un estado elegible"
-      );
+    if (!["ACTIVO", "SUSPENDIDO"].includes(servicio.estado_codigo)) {
+      throw errorHttp(409, "El servicio ya no está en un estado elegible");
     }
 
     const corte = promesa.fecha_corte_original;
-
     if (!fechaValida(corte)) {
       throw errorHttp(
         409,
@@ -769,18 +605,11 @@ async function autorizarPromesa(req, res) {
       );
     }
 
-    const fechaMaxima = limitePorMensualidades(
-      corte,
-      maxMeses
-    );
-
+    const fechaMaxima = limitePorMensualidades(corte, maxMeses);
     const fechaLimite = promesa.fecha_limite_dia;
 
     if (!fechaValida(fechaLimite)) {
-      throw errorHttp(
-        409,
-        "La promesa no tiene una fecha límite válida"
-      );
+      throw errorHttp(409, "La promesa no tiene una fecha límite válida");
     }
 
     if (fechaLimite <= corte) {
@@ -797,54 +626,43 @@ async function autorizarPromesa(req, res) {
       );
     }
 
-    // Comprobar que la promesa no haya vencido.
     const [[reloj]] = await conn.query(
-      `SELECT DATE_FORMAT(
-         NOW(),
-         '%Y-%m-%d %H:%i:%s'
-       ) AS fecha_actual`
+      `SELECT DATE_FORMAT(NOW(), '%Y-%m-%d %H:%i:%s') AS fecha_actual`
     );
 
     const [vigencia] = await conn.query(
-      `SELECT
-         (fecha_limite >= NOW()) AS vigente
+      `SELECT (fecha_limite >= NOW()) AS vigente
        FROM promesas_pago
        WHERE id = ?`,
       [promesaId]
     );
 
     if (!Number(vigencia[0]?.vigente)) {
-      throw errorHttp(
-        409,
-        "La fecha límite de esta promesa ya venció"
-      );
+      throw errorHttp(409, "La fecha límite de esta promesa ya venció");
     }
 
-    // Evitar dos promesas vigentes.
     const [otras] = await conn.query(
       `SELECT id
        FROM promesas_pago
        WHERE servicio_id = ?
          AND estado = 'VIGENTE'
-         AND id <> ?
-       LIMIT 1`,
+         AND id <> ?`,
       [servicioId, promesaId]
     );
 
-    if (otras.length) {
+    if (otras.length >= maxPromesas) {
       throw errorHttp(
         409,
-        "El servicio ya tiene otra promesa vigente"
+        "El servicio ya tiene una promesa vigente activa"
       );
     }
 
-    // La segunda solicitud del mismo corte requiere
-    // rol administrativo activo.
     const [[conteoPeriodo]] = await conn.query(
       `SELECT COUNT(*) AS total
        FROM promesas_pago
        WHERE servicio_id = ?
          AND fecha_corte_original = ?
+         AND estado NOT IN ('CUMPLIDA', 'CANCELADA')
          AND id <= ?`,
       [servicioId, corte, promesaId]
     );
@@ -860,14 +678,12 @@ async function autorizarPromesa(req, res) {
       const [administradores] = await conn.query(
         `SELECT 1
          FROM usuarios u
-         INNER JOIN usuario_roles ur
-           ON ur.usuario_id = u.id
-         INNER JOIN roles r
-           ON r.id = ur.rol_id
+         INNER JOIN usuario_roles ur ON ur.usuario_id = u.id
+         INNER JOIN roles r ON r.id = ur.rol_id
          WHERE u.id = ?
            AND u.estado = 'ACTIVO'
            AND r.activo = 1
-           AND r.codigo IN ('ADMIN', 'SUPERADMIN')
+           AND r.codigo IN ('ADMIN', 'ADMINISTRADOR', 'SUPERADMIN')
          LIMIT 1`,
         [req.usuario.id]
       );
@@ -880,7 +696,6 @@ async function autorizarPromesa(req, res) {
       }
     }
 
-    // Autorizar.
     const [resultado] = await conn.query(
       `UPDATE promesas_pago
        SET estado = 'VIGENTE',
@@ -892,13 +707,9 @@ async function autorizarPromesa(req, res) {
     );
 
     if (resultado.affectedRows !== 1) {
-      throw errorHttp(
-        409,
-        "No se pudo autorizar la promesa"
-      );
+      throw errorHttp(409, "No se pudo autorizar la promesa");
     }
 
-    // Registrar auditoría.
     await registrarAuditoria(
       conn,
       {
@@ -927,8 +738,7 @@ async function autorizarPromesa(req, res) {
 
     return res.status(200).json({
       ok: true,
-      mensaje:
-        "Promesa de pago autorizada correctamente",
+      mensaje: "Promesa de pago autorizada correctamente",
       promesa: {
         id: promesaId,
         servicio_id: servicioId,
@@ -942,12 +752,7 @@ async function autorizarPromesa(req, res) {
     if (conn && transaccionIniciada) {
       await conn.rollback();
     }
-
-    console.error(
-      "Error al autorizar promesa:",
-      error
-    );
-
+    console.error("Error al autorizar promesa:", error);
     return res.status(error.status || 500).json({
       ok: false,
       mensaje: error.status
@@ -955,11 +760,13 @@ async function autorizarPromesa(req, res) {
         : "Error interno al autorizar la promesa",
     });
   } finally {
-    if (conn) {
-      conn.release();
-    }
+    if (conn) conn.release();
   }
 }
+
+// ======================================================
+// RECHAZAR PROMESA DE PAGO
+// ======================================================
 
 async function rechazarPromesa(req, res) {
   let conn;
@@ -967,27 +774,17 @@ async function rechazarPromesa(req, res) {
 
   try {
     const promesaId = Number(req.params.id);
-
     const motivoRechazo =
       typeof req.body?.motivo_rechazo === "string"
         ? req.body.motivo_rechazo.trim()
         : "";
 
-    if (
-      !Number.isSafeInteger(promesaId) ||
-      promesaId <= 0
-    ) {
-      throw errorHttp(
-        400,
-        "ID de promesa inválido"
-      );
+    if (!Number.isSafeInteger(promesaId) || promesaId <= 0) {
+      throw errorHttp(400, "ID de promesa inválido");
     }
 
     if (!motivoRechazo) {
-      throw errorHttp(
-        400,
-        "El motivo del rechazo es obligatorio"
-      );
+      throw errorHttp(400, "El motivo del rechazo es obligatorio");
     }
 
     if (motivoRechazo.length > 500) {
@@ -998,52 +795,33 @@ async function rechazarPromesa(req, res) {
     }
 
     if (!req.usuario?.id) {
-      throw errorHttp(
-        401,
-        "Sesión no identificada"
-      );
+      throw errorHttp(401, "Sesión no identificada");
     }
 
     conn = await pool.getConnection();
     await conn.beginTransaction();
     transaccionIniciada = true;
 
-    // Identificar servicio.
     const [referencias] = await conn.query(
-      `SELECT servicio_id
-       FROM promesas_pago
-       WHERE id = ?`,
+      `SELECT servicio_id FROM promesas_pago WHERE id = ?`,
       [promesaId]
     );
 
     if (!referencias.length) {
-      throw errorHttp(
-        404,
-        "Promesa de pago no encontrada"
-      );
+      throw errorHttp(404, "Promesa de pago no encontrada");
     }
 
-    const servicioId = Number(
-      referencias[0].servicio_id
-    );
+    const servicioId = Number(referencias[0].servicio_id);
 
-    // Bloquear primero el servicio.
     const [servicios] = await conn.query(
-      `SELECT id
-       FROM servicios
-       WHERE id = ?
-       FOR UPDATE`,
+      `SELECT id FROM servicios WHERE id = ? FOR UPDATE`,
       [servicioId]
     );
 
     if (!servicios.length) {
-      throw errorHttp(
-        404,
-        "Servicio no encontrado"
-      );
+      throw errorHttp(404, "Servicio no encontrado");
     }
 
-    // Bloquear la promesa.
     const [promesas] = await conn.query(
       `SELECT
          id,
@@ -1059,17 +837,12 @@ async function rechazarPromesa(req, res) {
     );
 
     if (!promesas.length) {
-      throw errorHttp(
-        404,
-        "Promesa de pago no encontrada"
-      );
+      throw errorHttp(404, "Promesa de pago no encontrada");
     }
 
     const promesa = promesas[0];
 
-    if (
-      Number(promesa.servicio_id) !== servicioId
-    ) {
+    if (Number(promesa.servicio_id) !== servicioId) {
       throw errorHttp(
         409,
         "La promesa cambió de servicio durante la operación"
@@ -1077,14 +850,9 @@ async function rechazarPromesa(req, res) {
     }
 
     if (promesa.estado !== "PENDIENTE") {
-      throw errorHttp(
-        409,
-        "Solo se pueden rechazar promesas pendientes"
-      );
+      throw errorHttp(409, "Solo se pueden rechazar promesas pendientes");
     }
 
-    // El rechazo debe funcionar incluso si se
-    // deshabilitan nuevas solicitudes.
     const [resultado] = await conn.query(
       `UPDATE promesas_pago
        SET estado = 'RECHAZADA',
@@ -1093,24 +861,15 @@ async function rechazarPromesa(req, res) {
            rechazado_at = NOW()
        WHERE id = ?
          AND estado = 'PENDIENTE'`,
-      [
-        motivoRechazo,
-        req.usuario.id,
-        promesaId,
-      ]
+      [motivoRechazo, req.usuario.id, promesaId]
     );
 
     if (resultado.affectedRows !== 1) {
-      throw errorHttp(
-        409,
-        "No se pudo rechazar la promesa"
-      );
+      throw errorHttp(409, "No se pudo rechazar la promesa");
     }
 
     const [[reloj]] = await conn.query(
-      `SELECT DATE_FORMAT(
-         NOW(), '%Y-%m-%d %H:%i:%s'
-       ) AS fecha_actual`
+      `SELECT DATE_FORMAT(NOW(), '%Y-%m-%d %H:%i:%s') AS fecha_actual`
     );
 
     await registrarAuditoria(
@@ -1142,8 +901,7 @@ async function rechazarPromesa(req, res) {
 
     return res.status(200).json({
       ok: true,
-      mensaje:
-        "Promesa de pago rechazada correctamente",
+      mensaje: "Promesa de pago rechazada correctamente",
       promesa: {
         id: promesaId,
         servicio_id: servicioId,
@@ -1157,12 +915,7 @@ async function rechazarPromesa(req, res) {
     if (conn && transaccionIniciada) {
       await conn.rollback();
     }
-
-    console.error(
-      "Error al rechazar promesa:",
-      error
-    );
-
+    console.error("Error al rechazar promesa:", error);
     return res.status(error.status || 500).json({
       ok: false,
       mensaje: error.status
@@ -1170,9 +923,7 @@ async function rechazarPromesa(req, res) {
         : "Error interno al rechazar la promesa",
     });
   } finally {
-    if (conn) {
-      conn.release();
-    }
+    if (conn) conn.release();
   }
 }
 
@@ -1186,27 +937,17 @@ async function cancelarPromesa(req, res) {
 
   try {
     const promesaId = Number(req.params.id);
-
     const motivoCancelacion =
       typeof req.body?.motivo_cancelacion === "string"
         ? req.body.motivo_cancelacion.trim()
         : "";
 
-    if (
-      !Number.isSafeInteger(promesaId) ||
-      promesaId <= 0
-    ) {
-      throw errorHttp(
-        400,
-        "ID de promesa inválido"
-      );
+    if (!Number.isSafeInteger(promesaId) || promesaId <= 0) {
+      throw errorHttp(400, "ID de promesa inválido");
     }
 
     if (!motivoCancelacion) {
-      throw errorHttp(
-        400,
-        "El motivo de cancelación es obligatorio"
-      );
+      throw errorHttp(400, "El motivo de cancelación es obligatorio");
     }
 
     if (motivoCancelacion.length > 500) {
@@ -1217,52 +958,33 @@ async function cancelarPromesa(req, res) {
     }
 
     if (!req.usuario?.id) {
-      throw errorHttp(
-        401,
-        "Sesión no identificada"
-      );
+      throw errorHttp(401, "Sesión no identificada");
     }
 
     conn = await pool.getConnection();
     await conn.beginTransaction();
     transaccionIniciada = true;
 
-    // Identificar servicio.
     const [referencias] = await conn.query(
-      `SELECT servicio_id
-       FROM promesas_pago
-       WHERE id = ?`,
+      `SELECT servicio_id FROM promesas_pago WHERE id = ?`,
       [promesaId]
     );
 
     if (!referencias.length) {
-      throw errorHttp(
-        404,
-        "Promesa de pago no encontrada"
-      );
+      throw errorHttp(404, "Promesa de pago no encontrada");
     }
 
-    const servicioId = Number(
-      referencias[0].servicio_id
-    );
+    const servicioId = Number(referencias[0].servicio_id);
 
-    // Bloquear primero el servicio.
     const [servicios] = await conn.query(
-      `SELECT id
-       FROM servicios
-       WHERE id = ?
-       FOR UPDATE`,
+      `SELECT id FROM servicios WHERE id = ? FOR UPDATE`,
       [servicioId]
     );
 
     if (!servicios.length) {
-      throw errorHttp(
-        404,
-        "Servicio no encontrado"
-      );
+      throw errorHttp(404, "Servicio no encontrado");
     }
 
-    // Bloquear la promesa.
     const [promesas] = await conn.query(
       `SELECT
          id,
@@ -1278,33 +1000,22 @@ async function cancelarPromesa(req, res) {
     );
 
     if (!promesas.length) {
-      throw errorHttp(
-        404,
-        "Promesa de pago no encontrada"
-      );
+      throw errorHttp(404, "Promesa de pago no encontrada");
     }
 
     const promesa = promesas[0];
 
-    if (
-      Number(promesa.servicio_id) !== servicioId
-    ) {
+    if (Number(promesa.servicio_id) !== servicioId) {
       throw errorHttp(
         409,
         "La promesa cambió de servicio durante la operación"
       );
     }
 
-    // Solo cancelar promesas vigentes.
     if (promesa.estado !== "VIGENTE") {
-      throw errorHttp(
-        409,
-        "Solo se pueden cancelar promesas vigentes"
-      );
+      throw errorHttp(409, "Solo se pueden cancelar promesas vigentes");
     }
 
-    // Cancelar debe seguir siendo posible aunque
-    // las nuevas solicitudes estén deshabilitadas.
     const [resultado] = await conn.query(
       `UPDATE promesas_pago
        SET estado = 'CANCELADA',
@@ -1313,27 +1024,17 @@ async function cancelarPromesa(req, res) {
            motivo_cancelacion = ?
        WHERE id = ?
          AND estado = 'VIGENTE'`,
-      [
-        req.usuario.id,
-        motivoCancelacion,
-        promesaId,
-      ]
+      [req.usuario.id, motivoCancelacion, promesaId]
     );
 
     if (resultado.affectedRows !== 1) {
-      throw errorHttp(
-        409,
-        "No se pudo cancelar la promesa"
-      );
+      throw errorHttp(409, "No se pudo cancelar la promesa");
     }
 
     const [[reloj]] = await conn.query(
-      `SELECT DATE_FORMAT(
-         NOW(), '%Y-%m-%d %H:%i:%s'
-       ) AS fecha_actual`
+      `SELECT DATE_FORMAT(NOW(), '%Y-%m-%d %H:%i:%s') AS fecha_actual`
     );
 
-    // Auditoría de cancelación.
     await registrarAuditoria(
       conn,
       {
@@ -1362,8 +1063,7 @@ async function cancelarPromesa(req, res) {
 
     return res.status(200).json({
       ok: true,
-      mensaje:
-        "Promesa de pago cancelada correctamente",
+      mensaje: "Promesa de pago cancelada correctamente",
       promesa: {
         id: promesaId,
         servicio_id: servicioId,
@@ -1377,12 +1077,7 @@ async function cancelarPromesa(req, res) {
     if (conn && transaccionIniciada) {
       await conn.rollback();
     }
-
-    console.error(
-      "Error al cancelar promesa:",
-      error
-    );
-
+    console.error("Error al cancelar promesa:", error);
     return res.status(error.status || 500).json({
       ok: false,
       mensaje: error.status
@@ -1390,15 +1085,9 @@ async function cancelarPromesa(req, res) {
         : "Error interno al cancelar la promesa",
     });
   } finally {
-    if (conn) {
-      conn.release();
-    }
+    if (conn) conn.release();
   }
 }
-
-// ======================================================
-// EXPORTACIONES
-// ======================================================
 
 module.exports = {
   solicitarPromesa,

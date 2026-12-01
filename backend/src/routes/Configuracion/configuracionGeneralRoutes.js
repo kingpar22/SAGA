@@ -12,6 +12,7 @@ const {
 const {
   obtenerConfiguracionGeneral,
   actualizarConfiguracionGeneral,
+  obtenerHistorialConfiguracion,
 } = require("../../controllers/Configuracion/configuracionGeneralController");
 
 router.use(verificarToken);
@@ -20,6 +21,12 @@ router.get(
   "/",
   requerirPermiso("configuracion.ver"),
   obtenerConfiguracionGeneral
+);
+
+router.get(
+  "/historial",
+  requerirPermiso("configuracion.ver"),
+  obtenerHistorialConfiguracion
 );
 
 router.put(

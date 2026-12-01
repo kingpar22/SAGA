@@ -1,122 +1,79 @@
-
 "use strict";
 
 const fs = require("fs");
 const path = require("path");
-
-const {
-  simularCortesMasivos,
-} = require("../services/cortes/corteMasivoService");
-
-const HABILITADO =
-  process.env.SAGA_SIMULACION_CORTES_AUTO === "true";
-
-const HORA =
-  process.env.SAGA_SIMULACION_CORTES_HORA || "03:00";
+const { simularCortesMasivos } = require("../services/cortes/corteMasivoService");
+const { obtenerReglasOperacion } = require("../services/Configuracion/configuracionSistemaService");
 
 const INTERVALO_MS = 60 * 1000;
-
-const DIRECTORIO = path.join(
-  process.cwd(),
-  "logs"
-);
-
-const ARCHIVO = path.join(
-  DIRECTORIO,
-  "simulaciones-cortes.jsonl"
-);
+const DIRECTORIO = path.join(process.cwd(), "logs");
+const ARCHIVO = path.join(DIRECTORIO, "simulaciones-cortes.jsonl");
 
 let temporizador = null;
 let ejecutando = false;
 let ultimaFechaEjecutada = null;
 
-function fechaLocal() {
-  const ahora = new Date();
+function fechaLocal(zonaHoraria = "America/Mexico_City") {
+  const partes = new Intl.DateTimeFormat("en-CA", {
+    timeZone: zonaHoraria,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
 
-  const partes = new Intl.DateTimeFormat(
-    "en-CA",
-    {
-      timeZone: "America/Mexico_City",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    }
-  ).formatToParts(ahora);
-
-  const obtener = (tipo) =>
-    partes.find((p) => p.type === tipo)?.value;
-
-  return [
-    obtener("year"),
-    obtener("month"),
-    obtener("day"),
-  ].join("-");
+  const obtener = (tipo) => partes.find((p) => p.type === tipo)?.value;
+  return [obtener("year"), obtener("month"), obtener("day")].join("-");
 }
 
-function horaLocal() {
-  return new Intl.DateTimeFormat(
-    "en-GB",
-    {
-      timeZone: "America/Mexico_City",
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: "h23",
+function horaLocal(zonaHoraria = "America/Mexico_City") {
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: zonaHoraria,
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
   }).format(new Date());
 }
 
-function registrar(resultado) {
-  fs.mkdirSync(DIRECTORIO, {
-    recursive: true,
-  });
+function esDiaInhabil(fechaStr, zonaHoraria) {
+  // Verifica domingo en la zona horaria configurada
+  const diaSemana = new Intl.DateTimeFormat("en-US", {
+    timeZone: zonaHoraria,
+    weekday: "short",
+  }).format(new Date(`${fechaStr}T12:00:00Z`));
+  return diaSemana === "Sun";
+}
 
-  fs.appendFileSync(
-    ARCHIVO,
-    JSON.stringify(resultado) + "\n",
-    "utf8"
-  );
+function registrar(resultado) {
+  fs.mkdirSync(DIRECTORIO, { recursive: true });
+  fs.appendFileSync(ARCHIVO, JSON.stringify(resultado) + "\n", "utf8");
 }
 
 function yaEjecutadoHoy(fecha) {
-  if (ultimaFechaEjecutada === fecha) {
-    return true;
-  }
+  if (ultimaFechaEjecutada === fecha) return true;
+  if (!fs.existsSync(ARCHIVO)) return false;
 
-  if (!fs.existsSync(ARCHIVO)) {
-    return false;
-  }
-
-  const lineas = fs
-    .readFileSync(ARCHIVO, "utf8")
-    .trim()
-    .split("\n");
-
+  const lineas = fs.readFileSync(ARCHIVO, "utf8").trim().split("\n");
   return lineas.some((linea) => {
     try {
       const registro = JSON.parse(linea);
-
-      return (
-        registro.fecha_programada === fecha &&
-        registro.estado === "COMPLETADO"
-      );
+      return registro.fecha_programada === fecha && registro.estado === "COMPLETADO";
     } catch {
       return false;
     }
   });
 }
 
-async function ejecutarSimulacionProgramada() {
-  if (!HABILITADO || ejecutando) {
-    return;
-  }
+async function ejecutarSimulacionProgramada(reglas) {
+  if (ejecutando) return;
 
-  const fecha = fechaLocal();
+  const fecha = fechaLocal(reglas.zona_horaria);
+  if (yaEjecutadoHoy(fecha)) return;
 
-  if (yaEjecutadoHoy(fecha)) {
+  if (reglas.omitir_dias_festivos && esDiaInhabil(fecha, reglas.zona_horaria)) {
     return;
   }
 
   ejecutando = true;
-
   const inicio = new Date();
 
   let revisados = 0;
@@ -126,33 +83,29 @@ async function ejecutarSimulacionProgramada() {
   let lotes = 0;
 
   try {
+    const tamanoLote = Math.min(Math.max(Number(reglas.limite_suspensiones_masivas) || 100, 1), 500);
+
     while (true) {
-      const resultado =
-        await simularCortesMasivos({
-          limite: 100,
-          desplazamiento,
-        });
+      const resultado = await simularCortesMasivos({
+        limite: tamanoLote,
+        desplazamiento,
+      });
 
       revisados += resultado.revisados;
       candidatos += resultado.candidatos;
       excluidos += resultado.excluidos;
-
       lotes++;
 
-      if (
-        resultado.siguiente_desplazamiento === null
-      ) {
-        break;
-      }
-
-      desplazamiento =
-        resultado.siguiente_desplazamiento;
+      if (resultado.siguiente_desplazamiento === null) break;
+      desplazamiento = resultado.siguiente_desplazamiento;
     }
 
     registrar({
       tipo: "SIMULACION_CORTES",
       estado: "COMPLETADO",
       fecha_programada: fecha,
+      hora_configurada: reglas.hora_ejecucion_cortes,
+      zona_horaria: reglas.zona_horaria,
       inicio: inicio.toISOString(),
       fin: new Date().toISOString(),
       revisados,
@@ -163,11 +116,9 @@ async function ejecutarSimulacionProgramada() {
     });
 
     ultimaFechaEjecutada = fecha;
-
     console.log(
-      `[SAGA CORTES] Simulación completada: ` +
-      `${revisados} revisados, ` +
-      `${candidatos} candidatos.`
+      `[SAGA CORTES] Simulación completada (${reglas.hora_ejecucion_cortes} ${reglas.zona_horaria}): ` +
+        `${revisados} revisados, ${candidatos} candidatos.`
     );
   } catch (error) {
     try {
@@ -184,57 +135,39 @@ async function ejecutarSimulacionProgramada() {
         cortes_reales: 0,
       });
     } catch (errorRegistro) {
-      console.error(
-        "[SAGA CORTES] Error al registrar:",
-        errorRegistro
-      );
+      console.error("[SAGA CORTES] Error al registrar:", errorRegistro);
     }
-
-    console.error(
-      "[SAGA CORTES] Falló la simulación:",
-      error
-    );
+    console.error("[SAGA CORTES] Falló la simulación:", error);
   } finally {
     ejecutando = false;
   }
 }
 
 function iniciarProgramadorCortes() {
-  if (!HABILITADO) {
-    console.log(
-      "[SAGA CORTES] Automatización desactivada."
-    );
-    return;
-  }
+  if (temporizador) return;
 
-  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(HORA)) {
-    console.error(
-      "[SAGA CORTES] Hora inválida. Programador desactivado."
-    );
-    return;
-  }
+  console.log("[SAGA CORTES] Programador dinámico vinculado a Configuración V3 iniciado.");
 
-  if (temporizador) {
-    return;
-  }
+  const revisarHorario = async () => {
+    try {
+      const reglas = await obtenerReglasOperacion();
 
-  console.log(
-    `[SAGA CORTES] Simulación diaria programada a las ${HORA}.`
-  );
+      if (!reglas.suspension_automatica || reglas.automatizaciones_modo_mantenimiento) {
+        return;
+      }
 
-  const revisarHorario = () => {
-    if (horaLocal() >= HORA) {
-      ejecutarSimulacionProgramada().catch(
-        console.error
-      );
+      const horaProgramada = reglas.hora_ejecucion_cortes || "08:00";
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(horaProgramada)) return;
+
+      if (horaLocal(reglas.zona_horaria) >= horaProgramada) {
+        await ejecutarSimulacionProgramada(reglas);
+      }
+    } catch (err) {
+      console.error("[SAGA CORTES] Error leyendo reglas de configuración:", err.message);
     }
   };
 
-  temporizador = setInterval(
-    revisarHorario,
-    INTERVALO_MS
-  );
-
+  temporizador = setInterval(revisarHorario, INTERVALO_MS);
   revisarHorario();
 }
 

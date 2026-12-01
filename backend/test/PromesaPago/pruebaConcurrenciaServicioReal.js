@@ -8,7 +8,7 @@ const mysql = require("mysql2/promise");
 
 const {
   vencerPromesa,
-} = require("./vencimientoPromesasService");
+} = require("../../src/services/PromesasPago/vencimientoPromesasService");
 
 const BASE_PRUEBAS = "sagav3_pruebas";
 const PROMESA_ID = 1;

@@ -9,7 +9,7 @@ const {
   procesarPromesasVencidas,
   consultarLotePromesasVencidas,
   vencerPromesa,
-} = require("./vencimientoPromesasService");
+} = require("../../src/services/PromesasPago/vencimientoPromesasService");
 
 const BASE_PRUEBAS = "sagav3_pruebas";
 const PROMESA_PRUEBA_ID = 2;

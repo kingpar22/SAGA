@@ -1,15 +1,11 @@
-
 "use strict";
 
 const pool = require("../../config/database");
-
-const {
-  registrarAuditoria,
-} = require("../auditoria/auditoriaService");
+const { registrarAuditoria } = require("../auditoria/auditoriaService");
+const { obtenerReglasOperacion } = require("../Configuracion/configuracionSistemaService");
 
 // ======================================================
-// DIAGNÓSTICO DE PROMESAS VENCIDAS
-// SOLO LECTURA
+// DIAGNÓSTICO DE PROMESAS VENCIDAS (SOLO LECTURA)
 // ======================================================
 
 async function diagnosticarPromesasVencidas() {
@@ -18,14 +14,8 @@ async function diagnosticarPromesasVencidas() {
        id,
        servicio_id,
        estado,
-       DATE_FORMAT(
-         fecha_limite,
-         '%Y-%m-%d %H:%i:%s'
-       ) AS fecha_limite,
-       DATE_FORMAT(
-         NOW(),
-         '%Y-%m-%d %H:%i:%s'
-       ) AS fecha_servidor
+       DATE_FORMAT(fecha_limite, '%Y-%m-%d %H:%i:%s') AS fecha_limite,
+       DATE_FORMAT(NOW(), '%Y-%m-%d %H:%i:%s') AS fecha_servidor
      FROM promesas_pago
      WHERE estado = 'VIGENTE'
        AND fecha_limite < NOW()
@@ -40,42 +30,30 @@ async function diagnosticarPromesasVencidas() {
 }
 
 // ======================================================
-// VENCER UNA PROMESA
-// TRANSACCIÓN INDEPENDIENTE
+// VENCER UNA PROMESA (TRANSACCIÓN INDEPENDIENTE)
 // ======================================================
 
-async function vencerPromesa(
-  promesaId,
-  { poolConexion = pool } = {}
-) {
+async function vencerPromesa(promesaId, { poolConexion = pool } = {}) {
   let conn;
   let transaccionIniciada = false;
 
   try {
-    if (
-      !Number.isSafeInteger(promesaId) ||
-      promesaId <= 0
-    ) {
+    if (!Number.isSafeInteger(promesaId) || promesaId <= 0) {
       throw new Error("ID de promesa inválido");
     }
 
     conn = await poolConexion.getConnection();
-
     await conn.beginTransaction();
     transaccionIniciada = true;
 
-    // Identificar el servicio.
     const [referencias] = await conn.query(
-      `SELECT servicio_id
-       FROM promesas_pago
-       WHERE id = ?`,
+      `SELECT servicio_id FROM promesas_pago WHERE id = ?`,
       [promesaId]
     );
 
     if (!referencias.length) {
       await conn.rollback();
       transaccionIniciada = false;
-
       return {
         id: promesaId,
         procesada: false,
@@ -83,35 +61,23 @@ async function vencerPromesa(
       };
     }
 
-    const servicioId = Number(
-      referencias[0].servicio_id
-    );
+    const servicioId = Number(referencias[0].servicio_id);
 
-    // Bloquear primero el servicio.
     const [servicios] = await conn.query(
-      `SELECT id
-       FROM servicios
-       WHERE id = ?
-       FOR UPDATE`,
+      `SELECT id FROM servicios WHERE id = ? FOR UPDATE`,
       [servicioId]
     );
 
     if (!servicios.length) {
-      throw new Error(
-        `Servicio ${servicioId} no encontrado`
-      );
+      throw new Error(`Servicio ${servicioId} no encontrado`);
     }
 
-    // Bloquear la promesa.
     const [promesas] = await conn.query(
       `SELECT
          id,
          servicio_id,
          estado,
-         DATE_FORMAT(
-           fecha_limite,
-           '%Y-%m-%d %H:%i:%s'
-         ) AS fecha_limite
+         DATE_FORMAT(fecha_limite, '%Y-%m-%d %H:%i:%s') AS fecha_limite
        FROM promesas_pago
        WHERE id = ?
        FOR UPDATE`,
@@ -119,43 +85,29 @@ async function vencerPromesa(
     );
 
     if (!promesas.length) {
-      throw new Error(
-        "Promesa desapareció durante la operación"
-      );
+      throw new Error("Promesa desapareció durante la operación");
     }
 
     const promesa = promesas[0];
 
-    if (
-      Number(promesa.servicio_id) !== servicioId
-    ) {
-      throw new Error(
-        "La promesa cambió de servicio durante la operación"
-      );
+    if (Number(promesa.servicio_id) !== servicioId) {
+      throw new Error("La promesa cambió de servicio durante la operación");
     }
 
-    // Validar nuevamente con el reloj de MariaDB.
     const [[reloj]] = await conn.query(
-      `SELECT DATE_FORMAT(
-         NOW(), '%Y-%m-%d %H:%i:%s'
-       ) AS fecha_actual`
+      `SELECT DATE_FORMAT(NOW(), '%Y-%m-%d %H:%i:%s') AS fecha_actual`
     );
 
     const [vigencia] = await conn.query(
-      `SELECT
-         (fecha_limite < NOW()) AS vencida
+      `SELECT (fecha_limite < NOW()) AS vencida
        FROM promesas_pago
        WHERE id = ?`,
       [promesaId]
     );
 
-    if (
-      promesa.estado !== "VIGENTE" ||
-      !Number(vigencia[0]?.vencida)
-    ) {
+    if (promesa.estado !== "VIGENTE" || !Number(vigencia[0]?.vencida)) {
       await conn.rollback();
       transaccionIniciada = false;
-
       return {
         id: promesaId,
         procesada: false,
@@ -163,7 +115,6 @@ async function vencerPromesa(
       };
     }
 
-    // Actualización protegida.
     const [resultado] = await conn.query(
       `UPDATE promesas_pago
        SET estado = 'VENCIDA'
@@ -174,35 +125,28 @@ async function vencerPromesa(
     );
 
     if (resultado.affectedRows !== 1) {
-      throw new Error(
-        "No se pudo actualizar el estado de la promesa"
-      );
+      throw new Error("No se pudo actualizar el estado de la promesa");
     }
 
-    // Registrar auditoría en la misma transacción.
-    await registrarAuditoria(
-      conn,
-      {
-        usuario_id: null,
-        origen: "SISTEMA",
-        resultado: "EXITOSO",
-        accion: "PROMESA_VENCIDA",
-        modulo: "PROMESAS_PAGO",
-        entidad: "promesas_pago",
-        entidad_id: promesaId,
-        descripcion:
-          "Promesa de pago vencida automáticamente",
-        datos_anteriores: {
-          estado: promesa.estado,
-          fecha_limite: promesa.fecha_limite,
-        },
-        datos_nuevos: {
-          estado: "VENCIDA",
-          fecha_limite: promesa.fecha_limite,
-          fecha_procesamiento: reloj.fecha_actual,
-        },
-      }
-    );
+    await registrarAuditoria(conn, {
+      usuario_id: null,
+      origen: "SISTEMA",
+      resultado: "EXITOSO",
+      accion: "PROMESA_VENCIDA",
+      modulo: "PROMESAS_PAGO",
+      entidad: "promesas_pago",
+      entidad_id: promesaId,
+      descripcion: "Promesa de pago vencida automáticamente",
+      datos_anteriores: {
+        estado: promesa.estado,
+        fecha_limite: promesa.fecha_limite,
+      },
+      datos_nuevos: {
+        estado: "VENCIDA",
+        fecha_limite: promesa.fecha_limite,
+        fecha_procesamiento: reloj.fecha_actual,
+      },
+    });
 
     await conn.commit();
     transaccionIniciada = false;
@@ -219,37 +163,43 @@ async function vencerPromesa(
       try {
         await conn.rollback();
       } catch (rollbackError) {
-        console.error(
-          "Error al revertir vencimiento:",
-          rollbackError
-        );
+        console.error("Error al revertir vencimiento:", rollbackError);
       }
     }
-
-    console.error(
-      `Error al vencer promesa ${promesaId}:`,
-      error
-    );
-
+    console.error(`Error al vencer promesa ${promesaId}:`, error);
     throw error;
   } finally {
-    if (conn) {
-      conn.release();
-    }
+    if (conn) conn.release();
   }
 }
 
 // ======================================================
-// PROCESAR UN LOTE DE PROMESAS
-// EJECUCIÓN MANUAL POR AHORA
+// PROCESAR UN LOTE DE PROMESAS VENCIDAS
 // ======================================================
-
 
 async function procesarPromesasVencidas({
   consultarLote = consultarLotePromesasVencidas,
   procesarUna = vencerPromesa,
   crearControl = crearControlDeCiclo,
 } = {}) {
+  if (consultarLote === consultarLotePromesasVencidas) {
+    const reglas = await obtenerReglasOperacion();
+    if (reglas.automatizaciones_modo_mantenimiento) {
+      return {
+        detectadas: 0,
+        revisadas: 0,
+        procesadas: 0,
+        omitidas: 0,
+        errores: 0,
+        lotes: 0,
+        hay_mas_posibles: false,
+        ultimo_cursor: null,
+        motivo: "Automatizaciones pausadas por modo mantenimiento global",
+        resultados: [],
+      };
+    }
+  }
+
   const TAMANO_LOTE = 50;
   const MAXIMO_REGISTROS = 200;
   const TIEMPO_MAXIMO_MS = 30000;
@@ -270,19 +220,13 @@ async function procesarPromesasVencidas({
   const resultados = [];
 
   while (control.puedeContinuar(revisadas)) {
-    const disponibles =
-      MAXIMO_REGISTROS - revisadas;
+    const disponibles = MAXIMO_REGISTROS - revisadas;
+    const limite = Math.min(TAMANO_LOTE, disponibles);
 
-    const limite = Math.min(
-      TAMANO_LOTE,
-      disponibles
-    );
-
-  const lote =
-  await consultarLote({
-    limite,
-    cursor,
-  });
+    const lote = await consultarLote({
+      limite,
+      cursor,
+    });
 
     if (lote.cantidad === 0) {
       hayMas = false;
@@ -290,7 +234,6 @@ async function procesarPromesasVencidas({
     }
 
     lotes++;
-
     let loteInterrumpido = false;
 
     for (const promesa of lote.promesas) {
@@ -299,7 +242,6 @@ async function procesarPromesasVencidas({
         break;
       }
 
-      // Avanzar el cursor incluso si esta promesa falla.
       cursor = {
         fecha_limite: promesa.fecha_limite,
         id: Number(promesa.id),
@@ -308,20 +250,15 @@ async function procesarPromesasVencidas({
       revisadas++;
 
       try {
-        const resultado = await procesarUna(
-          Number(promesa.id)
-        );
-
+        const resultado = await procesarUna(Number(promesa.id));
         if (resultado.procesada) {
           procesadas++;
         } else {
           omitidas++;
         }
-
         resultados.push(resultado);
       } catch (error) {
         errores++;
-
         resultados.push({
           id: promesa.id,
           procesada: false,
@@ -340,8 +277,6 @@ async function procesarPromesasVencidas({
       break;
     }
 
-    // Podrían existir más registros.
-    // No se afirma que existan hasta verificarlos.
     hayMas = true;
   }
 
@@ -359,20 +294,13 @@ async function procesarPromesasVencidas({
   };
 }
 
-
 async function consultarLotePromesasVencidas({
   limite = 50,
   cursor = null,
   poolConexion = pool,
 } = {}) {
-  if (
-    !Number.isSafeInteger(limite) ||
-    limite < 1 ||
-    limite > 100
-  ) {
-    throw new Error(
-      "El límite debe estar entre 1 y 100"
-    );
+  if (!Number.isSafeInteger(limite) || limite < 1 || limite > 100) {
+    throw new Error("El límite debe estar entre 1 y 100");
   }
 
   const parametros = [];
@@ -384,9 +312,7 @@ async function consultarLotePromesasVencidas({
       typeof cursor.fecha_limite !== "string" ||
       !Number.isSafeInteger(cursor.id) ||
       cursor.id <= 0 ||
-      !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(
-        cursor.fecha_limite
-      )
+      !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(cursor.fecha_limite)
     ) {
       throw new Error("Cursor inválido");
     }
@@ -401,11 +327,7 @@ async function consultarLotePromesasVencidas({
       )
     `;
 
-    parametros.push(
-      cursor.fecha_limite,
-      cursor.fecha_limite,
-      cursor.id
-    );
+    parametros.push(cursor.fecha_limite, cursor.fecha_limite, cursor.id);
   }
 
   parametros.push(limite);
@@ -415,10 +337,7 @@ async function consultarLotePromesasVencidas({
        id,
        servicio_id,
        estado,
-       DATE_FORMAT(
-         fecha_limite,
-         '%Y-%m-%d %H:%i:%s'
-       ) AS fecha_limite
+       DATE_FORMAT(fecha_limite, '%Y-%m-%d %H:%i:%s') AS fecha_limite
      FROM promesas_pago
      WHERE estado = 'VIGENTE'
        AND fecha_limite < NOW()
@@ -442,27 +361,16 @@ async function consultarLotePromesasVencidas({
   };
 }
 
-
 function crearControlDeCiclo({
   maximoRegistros = 200,
   tiempoMaximoMs = 30000,
 } = {}) {
-  if (
-    !Number.isSafeInteger(maximoRegistros) ||
-    maximoRegistros < 1
-  ) {
-    throw new Error(
-      "Máximo de registros inválido"
-    );
+  if (!Number.isSafeInteger(maximoRegistros) || maximoRegistros < 1) {
+    throw new Error("Máximo de registros inválido");
   }
 
-  if (
-    !Number.isSafeInteger(tiempoMaximoMs) ||
-    tiempoMaximoMs < 1
-  ) {
-    throw new Error(
-      "Tiempo máximo inválido"
-    );
+  if (!Number.isSafeInteger(tiempoMaximoMs) || tiempoMaximoMs < 1) {
+    throw new Error("Tiempo máximo inválido");
   }
 
   const inicio = Date.now();
@@ -478,15 +386,13 @@ function crearControlDeCiclo({
     estado(procesados) {
       return {
         registros_revisados: procesados,
-        tiempo_transcurrido_ms:
-          Date.now() - inicio,
+        tiempo_transcurrido_ms: Date.now() - inicio,
         maximo_registros: maximoRegistros,
         tiempo_maximo_ms: tiempoMaximoMs,
       };
     },
   };
 }
-
 
 module.exports = {
   diagnosticarPromesasVencidas,

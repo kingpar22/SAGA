@@ -53,7 +53,7 @@ function Topbar({ abrirMenu, paginaActual, onLogout }) {
 
     "configuracion-empresa": {
       titulo: "Configuración del Sistema",
-      subtitulo: "Datos generales de la empresa",
+      subtitulo: "Empresa, facturación, cortes y operación global",
     },
   };
   const pagina = paginas[paginaActual] || paginas.dashboard;

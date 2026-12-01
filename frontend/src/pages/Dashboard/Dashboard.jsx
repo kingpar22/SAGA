@@ -1,30 +1,32 @@
-/* eslint-disable react-hooks/immutability */
 /* eslint-disable react-hooks/set-state-in-effect */
 import { useEffect, useState } from "react";
 import Sidebar from "../../componentes/Layout/Sidebar";
 import Topbar from "../../componentes/Layout/Topbar";
 import StatCard from "../../Componentes/dashboard/StatCard";
 import Clientes from "../Clientes/Clientes";
+import Finanzas from "../Finanzas/Finanzas";
 import Plantillas from "../Plantillas/Plantillas";
 import Usuarios from "../Usuarios/Usuarios";
 import RolesPermisos from "../RolesPermisos/RolesPermisos";
 import Planes from "../Planes/Planes";
 import Empleados from "../Empleados/Empleados";
 import Sesiones from "../Sesiones/Sesiones";
-import DatosEmpresa from "../Configuracion/DatosEmpresa";
-import CortesMasivos from "../CortesMasivos/CortesMasivos";
+import ConfiguracionGeneral from "../Configuracion/ConfiguracionGeneral";
 import "./Dashboard.css";
+
 function Dashboard({ onLogout, usuario }) {
-  // Las autorizaciones se calculan desde las props reactivas de App.jsx.
   const permisos = Array.isArray(usuario?.permisos) ? usuario.permisos : [];
   const roles = Array.isArray(usuario?.roles) ? usuario.roles : [];
+
   const tienePermiso = (...claves) =>
     claves.some((clave) => permisos.includes(clave));
+
   const esAdministrador = roles.some((rol) =>
     ["ADMINISTRADOR", "SUPERADMIN"].includes(
       typeof rol === "string" ? rol : rol?.codigo,
     ),
   );
+
   const puedeAcceder = (pagina) => {
     switch (pagina) {
       case "usuarios":
@@ -54,7 +56,6 @@ function Dashboard({ onLogout, usuario }) {
         return tienePermiso("configuracion.ver");
       case "empleados":
       case "planes":
-      case "cortes-masivos":
         return tienePermiso("cortes.simular");
       case "plantillas":
         return esAdministrador;
@@ -65,9 +66,11 @@ function Dashboard({ onLogout, usuario }) {
 
   const [menuAbierto, setMenuAbierto] = useState(false);
   const [paginaActual, setPaginaActual] = useState("dashboard");
-  // La vista se desmonta en el mismo render en que se revoca el permiso.
-  // No esperamos al efecto ni a una recarga del navegador.
   const paginaVisible = puedeAcceder(paginaActual) ? paginaActual : "dashboard";
+
+  const [hayCambiosSinGuardar, setHayCambiosSinGuardar] = useState(false);
+  const [modalCambiosAbierto, setModalCambiosAbierto] = useState(false);
+  const [accionPendiente, setAccionPendiente] = useState(null);
 
   useEffect(() => {
     if (paginaActual !== paginaVisible) {
@@ -79,28 +82,10 @@ function Dashboard({ onLogout, usuario }) {
     }
   }, [paginaActual, paginaVisible]);
 
-  // ==========================================
-  // CAMBIOS SIN GUARDAR
-  // ==========================================
-  const [hayCambiosSinGuardar, setHayCambiosSinGuardar] = useState(false);
-  // ==========================================
-  // MODAL DE CAMBIOS SIN GUARDAR
-  // ==========================================
-  const [modalCambiosAbierto, setModalCambiosAbierto] = useState(false);
-  // Acción que se ejecutará si el usuario
-  // decide descartar los cambios.
-  const [accionPendiente, setAccionPendiente] = useState(null);
-  // ==========================================
-  // PROTEGER RECARGA / CIERRE DE PESTAÑA
-  // ==========================================
   useEffect(() => {
     const protegerSalidaNavegador = (e) => {
-      if (!hayCambiosSinGuardar) {
-        return;
-      }
+      if (!hayCambiosSinGuardar) return;
       e.preventDefault();
-      // Los navegadores muestran su propio
-      // mensaje de confirmación.
       e.returnValue = "";
     };
     window.addEventListener("beforeunload", protegerSalidaNavegador);
@@ -108,50 +93,33 @@ function Dashboard({ onLogout, usuario }) {
       window.removeEventListener("beforeunload", protegerSalidaNavegador);
     };
   }, [hayCambiosSinGuardar]);
-  // ==========================================
-  // SOLICITAR UNA SALIDA
-  // ==========================================
+
   const solicitarSalida = (accion) => {
-    // Si no existen cambios,
-    // ejecutamos inmediatamente.
     if (!hayCambiosSinGuardar) {
       accion();
       return;
     }
-    // Guardamos temporalmente qué acción
-    // quería realizar el usuario.
     setAccionPendiente(() => accion);
     setModalCambiosAbierto(true);
   };
-  // ==========================================
-  // SEGUIR EDITANDO
-  // ==========================================
+
   const seguirEditando = () => {
     setModalCambiosAbierto(false);
     setAccionPendiente(null);
   };
-  // ==========================================
-  // DESCARTAR CAMBIOS Y CONTINUAR
-  // ==========================================
+
   const descartarYContinuar = () => {
     const accion = accionPendiente;
-    // Primero quitamos la protección global.
     setHayCambiosSinGuardar(false);
     setModalCambiosAbierto(false);
     setAccionPendiente(null);
-    // Después ejecutamos la navegación
-    // o el cierre de sesión pendiente.
     if (typeof accion === "function") {
       accion();
     }
   };
-  // ==========================================
-  // NAVEGAR ENTRE MÓDULOS
-  // ==========================================
+
   const navegar = (pagina) => {
     if (!puedeAcceder(pagina)) return;
-    // Si pulsa la página donde ya está,
-    // solamente cerramos el menú móvil.
     if (pagina === paginaActual) {
       setMenuAbierto(false);
       return;
@@ -161,53 +129,42 @@ function Dashboard({ onLogout, usuario }) {
       setMenuAbierto(false);
     });
   };
-  // ==========================================
-  // CERRAR SESIÓN CON PROTECCIÓN
-  // ==========================================
+
   const manejarCerrarSesion = () => {
     solicitarSalida(async () => {
       setMenuAbierto(false);
       await onLogout();
     });
   };
+
   return (
     <div className="dashboard-layout">
-      {/* ======================================
-                MENÚ LATERAL
-            ====================================== */}
       <Sidebar
         abierto={menuAbierto}
         onLogout={manejarCerrarSesion}
         onNavigate={navegar}
         paginaActual={paginaVisible}
       />
-      {/* ======================================
-                OVERLAY MÓVIL
-            ====================================== */}
+
       {menuAbierto && (
         <div
           className="sidebar-overlay"
           onClick={() => setMenuAbierto(false)}
         ></div>
       )}
-      {/* ======================================
-                CONTENIDO GENERAL
-            ====================================== */}
+
       <div className="dashboard-main">
-        {/* ==================================
-                    TOPBAR
-                ================================== */}
         <Topbar
           abrirMenu={() => setMenuAbierto(true)}
           paginaActual={paginaVisible}
           onLogout={manejarCerrarSesion}
         />
-        {/* ==================================
-                    CONTENIDO PRINCIPAL
-                ================================== */}
+
         <main className="dashboard-content">
           {paginaVisible === "clientes" ? (
             <Clientes />
+          ) : paginaVisible === "finanzas" ? (
+            <Finanzas />
           ) : paginaVisible === "plantillas" ? (
             <Plantillas />
           ) : paginaVisible === "usuarios" ? (
@@ -222,16 +179,11 @@ function Dashboard({ onLogout, usuario }) {
           ) : paginaVisible === "empleados" ? (
             <Empleados />
           ) : paginaVisible === "configuracion-empresa" ? (
-            <DatosEmpresa
-              puedeEditar={tienePermiso("configuracion.empresa")}
+            <ConfiguracionGeneral
+              usuario={usuario}
               onCambiosPendientes={setHayCambiosSinGuardar}
             />
-          ) : paginaVisible === "cortes-masivos" ? (
-            <CortesMasivos />
           ) : (
-            /* ==================================
-                           DASHBOARD PRINCIPAL
-                        ================================== */
             <>
               <section className="dashboard-welcome">
                 <div>
@@ -274,10 +226,7 @@ function Dashboard({ onLogout, usuario }) {
           )}
         </main>
       </div>
-      {/* ======================================
-                MODAL GLOBAL:
-                CAMBIOS SIN GUARDAR
-            ====================================== */}
+
       {modalCambiosAbierto && (
         <div className="cambios-modal-overlay" role="presentation">
           <div
@@ -286,11 +235,9 @@ function Dashboard({ onLogout, usuario }) {
             aria-modal="true"
             aria-labelledby="cambios-modal-titulo"
           >
-            {/* ICONO */}
             <div className="cambios-modal-icono">
               <i className="fas fa-triangle-exclamation"></i>
             </div>
-            {/* CONTENIDO */}
             <div className="cambios-modal-contenido">
               <h2 id="cambios-modal-titulo">Cambios sin guardar</h2>
               <p>Tienes cambios que todavía no has guardado.</p>
@@ -298,7 +245,6 @@ function Dashboard({ onLogout, usuario }) {
                 Si sales de esta sección, los cambios realizados se perderán.
               </span>
             </div>
-            {/* BOTONES */}
             <div className="cambios-modal-acciones">
               <button
                 type="button"
@@ -322,4 +268,5 @@ function Dashboard({ onLogout, usuario }) {
     </div>
   );
 }
+
 export default Dashboard;

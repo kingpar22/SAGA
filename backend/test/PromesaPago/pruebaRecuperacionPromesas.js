@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 
 const {
   procesarPromesasVencidas,
-} = require("./vencimientoPromesasService");
+} = require("../../src/services/PromesasPago/vencimientoPromesasService");
 
 async function main() {
   const FECHA = "2026-11-01 23:59:59";

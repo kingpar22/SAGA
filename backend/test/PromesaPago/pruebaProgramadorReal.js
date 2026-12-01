@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 
 const {
   crearProgramadorVencimiento,
-} = require("./programadorVencimientoPromesas");
+} = require("../../src/services/PromesasPago/programadorVencimientoPromesas");
 
 async function probar() {
   let liberarProcesamiento;
@@ -114,4 +114,3 @@ probar().catch((error) => {
   console.error("PRUEBA FALLIDA:", error);
   process.exitCode = 1;
 });
-
