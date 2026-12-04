@@ -5,55 +5,61 @@ const { verificarToken } = require("../../middleware/authMiddleware");
 const { requerirPermiso } = require("../../middleware/permisoMiddleware");
 
 const {
-    listarPlanes,
-    crearPlan,
-    editarPlan,
-    cambiarEstadoPlan
+  listarPlanes,
+  crearPlan,
+  editarPlan,
+  cambiarEstadoPlan,
+  listarPlanesTv,
+  crearPlanTv,
+  editarPlanTv,
+  cambiarEstadoPlanTv,
 } = require("../../controllers/planes/planController");
 
-
 // ==========================================
-// CONSULTAR PLANES
+// PLANES DE TV (paquetes_tv)
 // ==========================================
 router.get(
-    "/",
-    verificarToken,
-    requerirPermiso("planes.ver"),
-    listarPlanes
+  "/tv",
+  verificarToken,
+  requerirPermiso("planes.ver"),
+  listarPlanesTv
 );
 
-
-// ==========================================
-// CREAR PLAN
-// ==========================================
 router.post(
-    "/",
-    verificarToken,
-    requerirPermiso("planes.crear"),
-    crearPlan
+  "/tv",
+  verificarToken,
+  requerirPermiso("planes.crear"),
+  crearPlanTv
 );
 
-
-// ==========================================
-// EDITAR PLAN
-// ==========================================
 router.put(
-    "/:id",
-    verificarToken,
-    requerirPermiso("planes.editar"),
-    editarPlan
+  "/tv/:id",
+  verificarToken,
+  requerirPermiso("planes.editar"),
+  editarPlanTv
 );
 
-
-// ==========================================
-// ACTIVAR / INACTIVAR PLAN
-// ==========================================
 router.patch(
-    "/:id/estado",
-    verificarToken,
-    requerirPermiso("planes.estado"),
-    cambiarEstadoPlan
+  "/tv/:id/estado",
+  verificarToken,
+  requerirPermiso("planes.estado"),
+  cambiarEstadoPlanTv
 );
 
+// ==========================================
+// PLANES DE INTERNET (planes_internet)
+// ==========================================
+router.get("/", verificarToken, requerirPermiso("planes.ver"), listarPlanes);
+
+router.post("/", verificarToken, requerirPermiso("planes.crear"), crearPlan);
+
+router.put("/:id", verificarToken, requerirPermiso("planes.editar"), editarPlan);
+
+router.patch(
+  "/:id/estado",
+  verificarToken,
+  requerirPermiso("planes.estado"),
+  cambiarEstadoPlan
+);
 
 module.exports = router;
