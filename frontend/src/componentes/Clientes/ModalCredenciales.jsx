@@ -1,4 +1,5 @@
-import { useState } from "react";
+/* eslint-disable react-hooks/set-state-in-effect */
+import { useEffect, useState } from "react";
 
 export default function ModalCredenciales({
   abierto,
@@ -7,27 +8,56 @@ export default function ModalCredenciales({
   formCredenciales,
   setFormCredenciales,
   routers = [],
-  guardando,
-  errorModal,
+  guardando = false,
+  errorModal = "",
   onSubmit,
 }) {
   const [mostrarPass, setMostrarPass] = useState(false);
 
+  useEffect(() => {
+    if (abierto) {
+      setMostrarPass(false);
+    }
+  }, [abierto, servicio?.id]);
+
   if (!abierto || !servicio) return null;
 
-  const esInternet = String(servicio.tipo_servicio_codigo || "").toUpperCase() === "INTERNET";
+  const codigoTipo = String(
+    servicio.tipo_servicio_codigo || servicio.tipo_codigo || ""
+  ).toUpperCase();
+  const esInternet = codigoTipo === "INTERNET";
+  const valorUsuario =
+    formCredenciales.usuario ??
+    formCredenciales.username_pppoe ??
+    formCredenciales.username ??
+    "";
 
   return (
-    <div className="saga-modal-overlay">
+    <div
+      className="saga-modal-overlay"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget && !guardando) {
+          onCerrar?.();
+        }
+      }}
+    >
       <div className="saga-modal saga-modal-md">
         <div className="saga-modal-header">
           <div>
             <h3 className="saga-modal-title">
               Credenciales {esInternet ? "PPPoE" : "Xtream IPTV"}
             </h3>
-            <p className="saga-modal-subtitle">Servicio: {servicio.folio}</p>
+            <p className="saga-modal-subtitle">
+              Servicio: {servicio.folio || `#${servicio.id}`}
+            </p>
           </div>
-          <button type="button" className="saga-btn-close" onClick={onCerrar}>
+          <button
+            type="button"
+            className="saga-btn-close"
+            onClick={onCerrar}
+            disabled={guardando}
+            aria-label="Cerrar modal"
+          >
             ×
           </button>
         </div>
@@ -41,17 +71,18 @@ export default function ModalCredenciales({
             )}
 
             <div className="saga-form-group">
-              <label>Usuario</label>
+              <label>{esInternet ? "Usuario PPPoE" : "Usuario Xtream"}</label>
               <input
                 type="text"
                 className="saga-input"
-                value={formCredenciales.usuario || ""}
+                value={valorUsuario}
                 onChange={(e) =>
-                  setFormCredenciales({
-                    ...formCredenciales,
+                  setFormCredenciales((prev) => ({
+                    ...prev,
                     usuario: e.target.value,
-                  })
+                  }))
                 }
+                disabled={guardando}
                 required
               />
             </div>
@@ -69,17 +100,19 @@ export default function ModalCredenciales({
                   className="saga-input"
                   value={formCredenciales.password || ""}
                   onChange={(e) =>
-                    setFormCredenciales({
-                      ...formCredenciales,
+                    setFormCredenciales((prev) => ({
+                      ...prev,
                       password: e.target.value,
-                    })
+                    }))
                   }
                   placeholder="••••••••"
+                  disabled={guardando}
                 />
                 <button
                   type="button"
                   className="saga-btn saga-btn-secondary"
                   onClick={() => setMostrarPass((v) => !v)}
+                  disabled={guardando}
                 >
                   {mostrarPass ? "Ocultar" : "Ver"}
                 </button>
@@ -93,11 +126,12 @@ export default function ModalCredenciales({
                   className="saga-select"
                   value={formCredenciales.router_mikrotik_id || ""}
                   onChange={(e) =>
-                    setFormCredenciales({
-                      ...formCredenciales,
+                    setFormCredenciales((prev) => ({
+                      ...prev,
                       router_mikrotik_id: e.target.value,
-                    })
+                    }))
                   }
+                  disabled={guardando}
                 >
                   <option value="">Sin router específico</option>
                   {routers.map((r) => (

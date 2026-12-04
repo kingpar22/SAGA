@@ -1,7 +1,9 @@
 /* eslint-disable react-hooks/set-state-in-effect */
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import "./Clientes.css";
-import { API_URL } from "../../servicios/api.js";
+import ModalPaqueteServicio from "../../componentes/Clientes/ModalPaqueteServicio.jsx";
+import ModalCredenciales from "../../componentes/Clientes/ModalCredenciales.jsx";
+import { apiRequest } from "../../servicios/apiClient.js";
 
 const FORM_INICIAL = {
     tipo_persona: "FISICA",
@@ -59,6 +61,7 @@ const TECNICOS_FORM_INICIAL = {
 
 const CREDENCIALES_FORM_INICIAL = {
     router_mikrotik_id: "",
+    usuario: "",
     username_pppoe: "",
     password: "",
     ip_remota: "",
@@ -118,18 +121,12 @@ function Clientes() {
 
     const [servicioForm, setServicioForm] = useState(SERVICIO_FORM_INICIAL);
     const [servicioPaqueteActual, setServicioPaqueteActual] = useState(null);
-    const [paqueteForm, setPaqueteForm] = useState({
-        plan_internet_id: "",
-        paquete_tv_id: "",
-        motivo: ""
-    });
 
     const [servicioTecnicoActual, setServicioTecnicoActual] = useState(null);
     const [tecnicosForm, setTecnicosForm] = useState(TECNICOS_FORM_INICIAL);
 
     const [servicioCredencialActual, setServicioCredencialActual] = useState(null);
     const [credencialesForm, setCredencialesForm] = useState(CREDENCIALES_FORM_INICIAL);
-    const [mostrarPasswordModal, setMostrarPasswordModal] = useState(false);
 
     const usuario = useMemo(() => {
         try {
@@ -146,15 +143,16 @@ function Clientes() {
             : [];
     }, [usuario]);
 
-    const puede = (codigo) =>
-        permisos.includes(codigo) ||
-        permisos.includes("roles.administrar") ||
-        String(usuario?.rol || usuario?.role || "").toUpperCase() === "SUPERADMIN";
+    const puede = useCallback(
+        (codigo) =>
+            permisos.includes(codigo) ||
+            permisos.includes("roles.administrar") ||
+            String(usuario?.rol || usuario?.role || "").toUpperCase() === "SUPERADMIN",
+        [permisos, usuario]
+    );
 
-    const token = () => sessionStorage.getItem("saga_token");
-
-    const cargarClientes = async () => {
-        const jwt = token();
+    const cargarClientes = useCallback(async () => {
+        const jwt = sessionStorage.getItem("saga_token");
         if (!jwt) {
             setPermisoDenegado(true);
             setCargando(false);
@@ -164,36 +162,26 @@ function Clientes() {
         try {
             setCargando(true);
             setError("");
-            const respuesta = await fetch(`${API_URL}/clientes`, {
-                headers: { Authorization: `Bearer ${jwt}` }
-            });
-
-            if (respuesta.status === 401 || respuesta.status === 403) {
-                setPermisoDenegado(true);
-                return;
-            }
-
-            const datos = await respuesta.json();
-            if (!respuesta.ok || !datos.ok) {
-                throw new Error(datos.mensaje || "No se pudieron cargar los clientes");
-            }
-
+            const datos = await apiRequest("/clientes");
             const clientesUnicos = Array.from(
                 new Map((datos.clientes || []).map((cliente) => [cliente.id, cliente])).values()
             );
             setClientes(clientesUnicos);
         } catch (err) {
+            if (err?.status === 401 || err?.status === 403) {
+                setPermisoDenegado(true);
+                return;
+            }
             console.error("Error cargando clientes:", err);
             setError(err.message || "No fue posible cargar los clientes.");
         } finally {
             setCargando(false);
         }
-    };
+    }, []);
 
     useEffect(() => {
         cargarClientes();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
+    }, [cargarClientes]);
 
     useEffect(() => {
         if (!mensaje) return;
@@ -257,10 +245,9 @@ function Clientes() {
         });
     }, [clientes, busqueda, estado, plan, tipoPersona]);
 
-    useEffect(() => setPagina(1), [busqueda, estado, plan, tipoPersona, porPagina]);
-
     const totalPaginas = Math.max(1, Math.ceil(clientesFiltrados.length / porPagina));
-    const inicio = (pagina - 1) * porPagina;
+    const paginaSegura = Math.min(pagina, totalPaginas);
+    const inicio = (paginaSegura - 1) * porPagina;
     const clientesPagina = clientesFiltrados.slice(inicio, inicio + porPagina);
 
     const limpiarFiltros = () => {
@@ -304,13 +291,7 @@ function Clientes() {
     };
 
     const obtenerDetalle = async (id) => {
-        const respuesta = await fetch(`${API_URL}/clientes/${id}`, {
-            headers: { Authorization: `Bearer ${token()}` }
-        });
-        const datos = await respuesta.json();
-        if (!respuesta.ok || !datos.ok) {
-            throw new Error(datos.mensaje || "No se pudo obtener el cliente");
-        }
+        const datos = await apiRequest(`/clientes/${id}`);
         return datos.cliente;
     };
 
@@ -321,13 +302,7 @@ function Clientes() {
         }
         try {
             setCargandoServicios(true);
-            const respuesta = await fetch(`${API_URL}/clientes/${clienteId}/servicios`, {
-                headers: { Authorization: `Bearer ${token()}` }
-            });
-            const datos = await respuesta.json();
-            if (!respuesta.ok || !datos.ok) {
-                throw new Error(datos.mensaje || "No se pudieron cargar los servicios");
-            }
+            const datos = await apiRequest(`/clientes/${clienteId}/servicios`);
             setServiciosCliente(datos.servicios || []);
         } finally {
             setCargandoServicios(false);
@@ -335,13 +310,7 @@ function Clientes() {
     };
 
     const cargarCatalogosServicio = async () => {
-        const respuesta = await fetch(`${API_URL}/clientes/catalogos/servicios`, {
-            headers: { Authorization: `Bearer ${token()}` }
-        });
-        const datos = await respuesta.json();
-        if (!respuesta.ok || !datos.ok) {
-            throw new Error(datos.mensaje || "No se pudieron cargar los catálogos");
-        }
+        const datos = await apiRequest("/clientes/catalogos/servicios");
         const normalizado = {
             tipos: datos.tipos || [],
             estados: datos.estados || [],
@@ -357,13 +326,7 @@ function Clientes() {
         if (catalogosRed.routers.length || catalogosRed.nodos.length || catalogosRed.naps.length) {
             return catalogosRed;
         }
-        const respuesta = await fetch(`${API_URL}/clientes/catalogos/red`, {
-            headers: { Authorization: `Bearer ${token()}` }
-        });
-        const datos = await respuesta.json();
-        if (!respuesta.ok || !datos.ok) {
-            throw new Error(datos.mensaje || "No se pudieron cargar los catálogos de red");
-        }
+        const datos = await apiRequest("/clientes/catalogos/red");
         const normalizado = {
             routers: datos.routers || [],
             nodos: datos.nodos || [],
@@ -380,6 +343,7 @@ function Clientes() {
             const catalogos = await cargarCatalogosServicio();
             setServicioForm({
                 ...SERVICIO_FORM_INICIAL,
+                modo_registro: "NUEVO",
                 fecha_alta: new Date().toISOString().slice(0, 10),
                 zona_id: catalogos.zonas?.[0]?.id || "",
                 plan_internet_id: catalogos.planes?.[0]?.id || "",
@@ -427,24 +391,15 @@ function Clientes() {
                     : true
             };
 
-            const respuesta = await fetch(
-                `${API_URL}/clientes/${clienteActual.id}/servicios/${endpoint}`,
+            const datos = await apiRequest(
+                `/clientes/${clienteActual.id}/servicios/${endpoint}`,
                 {
                     method: "POST",
-                    headers: {
-                        "Content-Type": "application/json",
-                        Authorization: `Bearer ${token()}`
-                    },
                     body: JSON.stringify(payload)
                 }
             );
 
-            const datos = await respuesta.json();
-            if (!respuesta.ok || !datos.ok) {
-                throw new Error(datos.mensaje || "No se pudo crear el servicio");
-            }
-
-            setMensaje(datos.mensaje);
+            setMensaje(datos.mensaje || "Servicio registrado correctamente");
             await cargarServiciosCliente(clienteActual.id);
             await cargarClientes();
 
@@ -465,74 +420,13 @@ function Clientes() {
         try {
             if (!clienteActual?.id || !servicio?.id) return;
             setErrorModal("");
-            let catalogos = catalogosServicio;
-            if (!catalogos.planes.length && !catalogos.paquetes_tv.length) {
-                catalogos = await cargarCatalogosServicio();
+            if (!catalogosServicio.planes.length && !catalogosServicio.paquetes_tv.length) {
+                await cargarCatalogosServicio();
             }
-
             setServicioPaqueteActual(servicio);
-            setPaqueteForm({
-                plan_internet_id: servicio.plan_internet_id || catalogos.planes?.[0]?.id || "",
-                paquete_tv_id: servicio.paquete_tv_id || catalogos.paquetes_tv?.[0]?.id || "",
-                motivo: ""
-            });
             setModal("paquete");
         } catch (err) {
             setError(err.message);
-        }
-    };
-
-    const guardarPaqueteServicio = async (e) => {
-        e.preventDefault();
-        if (!clienteActual?.id || !servicioPaqueteActual?.id) return;
-
-        const esInternet = servicioPaqueteActual.tipo_codigo === "INTERNET";
-        const esTv = servicioPaqueteActual.tipo_codigo === "TELEVISION";
-
-        if (esInternet && !paqueteForm.plan_internet_id) {
-            setErrorModal("Selecciona un plan de Internet.");
-            return;
-        }
-        if (esTv && !paqueteForm.paquete_tv_id) {
-            setErrorModal("Selecciona un paquete de televisión.");
-            return;
-        }
-
-        try {
-            setGuardando(true);
-            setErrorModal("");
-
-            const respuesta = await fetch(
-                `${API_URL}/clientes/${clienteActual.id}/servicios/${servicioPaqueteActual.id}/paquete`,
-                {
-                    method: "PATCH",
-                    headers: {
-                        "Content-Type": "application/json",
-                        Authorization: `Bearer ${token()}`
-                    },
-                    body: JSON.stringify({
-                        plan_internet_id: esInternet ? Number(paqueteForm.plan_internet_id) : undefined,
-                        paquete_tv_id: esTv ? Number(paqueteForm.paquete_tv_id) : undefined,
-                        motivo: paqueteForm.motivo
-                    })
-                }
-            );
-
-            const datos = await respuesta.json();
-            if (!respuesta.ok || !datos.ok) {
-                throw new Error(datos.mensaje || "No se pudo actualizar el paquete del servicio");
-            }
-
-            setMensaje(datos.mensaje || "Paquete actualizado correctamente");
-            await cargarServiciosCliente(clienteActual.id);
-            await cargarClientes();
-            setServicioPaqueteActual(null);
-            setPestanaDetalle("servicios");
-            setModal("ver");
-        } catch (err) {
-            setErrorModal(err.message);
-        } finally {
-            setGuardando(false);
         }
     };
 
@@ -599,22 +493,13 @@ function Clientes() {
                       vlan_id: tecnicosForm.vlan_id
                   };
 
-            const respuesta = await fetch(
-                `${API_URL}/clientes/${clienteActual.id}/servicios/${servicioTecnicoActual.id}/tecnicos`,
+            const datos = await apiRequest(
+                `/clientes/${clienteActual.id}/servicios/${servicioTecnicoActual.id}/tecnicos`,
                 {
                     method: "PATCH",
-                    headers: {
-                        "Content-Type": "application/json",
-                        Authorization: `Bearer ${token()}`
-                    },
                     body: JSON.stringify(payload)
                 }
             );
-
-            const datos = await respuesta.json();
-            if (!respuesta.ok || !datos.ok) {
-                throw new Error(datos.mensaje || "No se pudieron guardar los datos técnicos");
-            }
 
             setMensaje(datos.mensaje || "Datos técnicos actualizados");
             await cargarServiciosCliente(clienteActual.id);
@@ -632,19 +517,23 @@ function Clientes() {
         try {
             if (!clienteActual?.id || !servicio?.id) return;
             setErrorModal("");
-            setMostrarPasswordModal(false);
             await cargarCatalogosRed();
             setServicioCredencialActual(servicio);
 
             const expStr = servicio.xtream?.fecha_expiracion
                 ? String(servicio.xtream.fecha_expiracion).slice(0, 16)
                 : "";
+            const esInternet = String(servicio.tipo_codigo || "").toUpperCase() === "INTERNET";
+            const usuarioActual = esInternet
+                ? servicio.pppoe?.username_pppoe || ""
+                : servicio.xtream?.username || "";
 
             setCredencialesForm({
                 router_mikrotik_id:
                     servicio.pppoe?.router_mikrotik_id ?? servicio.si_router_mikrotik_id ?? "",
+                usuario: usuarioActual,
                 username_pppoe: servicio.pppoe?.username_pppoe || "",
-                password: servicio.pppoe?.password || "",
+                password: "",
                 ip_remota: servicio.pppoe?.ip_remota || servicio.ip_asignada || "",
                 ip_local: servicio.pppoe?.ip_local || "",
                 caller_id: servicio.pppoe?.caller_id || "",
@@ -669,15 +558,27 @@ function Clientes() {
         e.preventDefault();
         if (!clienteActual?.id || !servicioCredencialActual?.id) return;
 
-        const esInternet = servicioCredencialActual.tipo_codigo === "INTERNET";
-        const esTv = servicioCredencialActual.tipo_codigo === "TELEVISION";
+        const codigoTipo = String(
+            servicioCredencialActual.tipo_servicio_codigo ||
+                servicioCredencialActual.tipo_codigo ||
+                ""
+        ).toUpperCase();
+        const esInternet = codigoTipo === "INTERNET";
 
-        if (esInternet && (!credencialesForm.router_mikrotik_id || !credencialesForm.username_pppoe.trim())) {
-            setErrorModal("Selecciona el router MikroTik e indica el usuario PPPoE.");
-            return;
-        }
-        if (esTv && (!credencialesForm.servidor_xtream_id || !credencialesForm.username.trim())) {
-            setErrorModal("Indica el ID del servidor Xtream y el usuario.");
+        const usuarioFinal = String(
+            credencialesForm.usuario ??
+                (esInternet
+                    ? credencialesForm.username_pppoe
+                    : credencialesForm.username) ??
+                ""
+        ).trim();
+
+        if (!usuarioFinal) {
+            setErrorModal(
+                esInternet
+                    ? "Indica el usuario PPPoE."
+                    : "Indica el usuario Xtream."
+            );
             return;
         }
 
@@ -687,9 +588,11 @@ function Clientes() {
 
             const payload = esInternet
                 ? {
-                      router_mikrotik_id: Number(credencialesForm.router_mikrotik_id),
-                      username_pppoe: credencialesForm.username_pppoe,
-                      password: credencialesForm.password,
+                      router_mikrotik_id: credencialesForm.router_mikrotik_id
+                          ? Number(credencialesForm.router_mikrotik_id)
+                          : null,
+                      username_pppoe: usuarioFinal,
+                      password: credencialesForm.password || undefined,
                       ip_remota: credencialesForm.ip_remota,
                       ip_local: credencialesForm.ip_local,
                       caller_id: credencialesForm.caller_id,
@@ -698,31 +601,24 @@ function Clientes() {
                       estado_deseado: credencialesForm.estado_deseado
                   }
                 : {
-                      servidor_xtream_id: Number(credencialesForm.servidor_xtream_id),
+                      servidor_xtream_id: credencialesForm.servidor_xtream_id
+                          ? Number(credencialesForm.servidor_xtream_id)
+                          : null,
                       identificador_externo: credencialesForm.identificador_externo,
-                      username: credencialesForm.username,
-                      password: credencialesForm.password,
+                      username: usuarioFinal,
+                      password: credencialesForm.password || undefined,
                       conexiones_maximas: Number(credencialesForm.conexiones_maximas || 1),
                       fecha_expiracion: credencialesForm.fecha_expiracion || null,
                       estado: credencialesForm.estado
                   };
 
-            const respuesta = await fetch(
-                `${API_URL}/clientes/${clienteActual.id}/servicios/${servicioCredencialActual.id}/credenciales`,
+            const datos = await apiRequest(
+                `/clientes/${clienteActual.id}/servicios/${servicioCredencialActual.id}/credenciales`,
                 {
                     method: "PATCH",
-                    headers: {
-                        "Content-Type": "application/json",
-                        Authorization: `Bearer ${token()}`
-                    },
                     body: JSON.stringify(payload)
                 }
             );
-
-            const datos = await respuesta.json();
-            if (!respuesta.ok || !datos.ok) {
-                throw new Error(datos.mensaje || "No se pudieron guardar las credenciales");
-            }
 
             setMensaje(datos.mensaje || "Credenciales guardadas correctamente");
             await cargarServiciosCliente(clienteActual.id);
@@ -730,7 +626,7 @@ function Clientes() {
             setPestanaDetalle("servicios");
             setModal("ver");
         } catch (err) {
-            setErrorModal(err.message);
+            setErrorModal(err.message || "No se pudieron guardar las credenciales");
         } finally {
             setGuardando(false);
         }
@@ -799,24 +695,13 @@ function Clientes() {
             setGuardando(true);
             setErrorModal("");
             const editando = Boolean(clienteActual?.id);
-            const respuesta = await fetch(
-                editando
-                    ? `${API_URL}/clientes/${clienteActual.id}`
-                    : `${API_URL}/clientes`,
+            const datos = await apiRequest(
+                editando ? `/clientes/${clienteActual.id}` : "/clientes",
                 {
                     method: editando ? "PUT" : "POST",
-                    headers: {
-                        "Content-Type": "application/json",
-                        Authorization: `Bearer ${token()}`
-                    },
                     body: JSON.stringify(form)
                 }
             );
-
-            const datos = await respuesta.json();
-            if (!respuesta.ok || !datos.ok) {
-                throw new Error(datos.mensaje || "No se pudo guardar el cliente");
-            }
 
             await cargarClientes();
             if (editando) {
@@ -850,19 +735,10 @@ function Clientes() {
             setGuardando(true);
             setErrorModal("");
 
-            const respuesta = await fetch(`${API_URL}/clientes/${cliente.id}/estado`, {
+            const datos = await apiRequest(`/clientes/${cliente.id}/estado`, {
                 method: "PATCH",
-                headers: {
-                    "Content-Type": "application/json",
-                    Authorization: `Bearer ${token()}`
-                },
                 body: JSON.stringify({ estado: nuevoEstado })
             });
-
-            const datos = await respuesta.json();
-            if (!respuesta.ok || !datos.ok) {
-                throw new Error(datos.mensaje || "No se pudo cambiar el estado");
-            }
 
             const extra = datos.automatizacion ? ` · ${datos.automatizacion}` : "";
             setMensaje(`${datos.mensaje}${extra}`);
@@ -977,13 +853,19 @@ function Clientes() {
                         type="text"
                         placeholder="Buscar por nombre, folio, teléfono, correo o plan..."
                         value={busqueda}
-                        onChange={(e) => setBusqueda(e.target.value)}
+                        onChange={(e) => {
+                            setBusqueda(e.target.value);
+                            setPagina(1);
+                        }}
                     />
                     {busqueda && (
                         <button
                             type="button"
                             className="limpiar-busqueda"
-                            onClick={() => setBusqueda("")}
+                            onClick={() => {
+                                setBusqueda("");
+                                setPagina(1);
+                            }}
                             title="Limpiar búsqueda"
                         >
                             <i className="fas fa-times"></i>
@@ -995,7 +877,14 @@ function Clientes() {
                     <div className="filtros-avanzados">
                         <div className="filtro-campo">
                             <label>Estado</label>
-                            <select className="saga-select" value={estado} onChange={(e) => setEstado(e.target.value)}>
+                            <select
+                                className="saga-select"
+                                value={estado}
+                                onChange={(e) => {
+                                    setEstado(e.target.value);
+                                    setPagina(1);
+                                }}
+                            >
                                 <option value="">Todos</option>
                                 <option value="ACTIVO">Activo</option>
                                 <option value="INACTIVO">Inactivo</option>
@@ -1004,7 +893,14 @@ function Clientes() {
                         </div>
                         <div className="filtro-campo">
                             <label>Plan / paquete</label>
-                            <select className="saga-select" value={plan} onChange={(e) => setPlan(e.target.value)}>
+                            <select
+                                className="saga-select"
+                                value={plan}
+                                onChange={(e) => {
+                                    setPlan(e.target.value);
+                                    setPagina(1);
+                                }}
+                            >
                                 <option value="">Todos los planes</option>
                                 {planesDisponibles.map((p) => (
                                     <option key={p} value={p}>{p}</option>
@@ -1016,7 +912,10 @@ function Clientes() {
                             <select
                                 className="saga-select"
                                 value={tipoPersona}
-                                onChange={(e) => setTipoPersona(e.target.value)}
+                                onChange={(e) => {
+                                    setTipoPersona(e.target.value);
+                                    setPagina(1);
+                                }}
                             >
                                 <option value="">Todos</option>
                                 <option value="FISICA">Persona física</option>
@@ -1048,7 +947,10 @@ function Clientes() {
                             className="saga-select"
                             id="clientes-por-pagina"
                             value={porPagina}
-                            onChange={(e) => setPorPagina(Number(e.target.value))}
+                            onChange={(e) => {
+                                setPorPagina(Number(e.target.value));
+                                setPagina(1);
+                            }}
                         >
                             <option value={10}>10</option>
                             <option value={25}>25</option>
@@ -1215,15 +1117,15 @@ function Clientes() {
                     <div className="paginacion-botones">
                         <button
                             type="button"
-                            disabled={pagina === 1}
+                            disabled={paginaSegura === 1}
                             onClick={() => setPagina((p) => Math.max(1, p - 1))}
                         >
                             <i className="fas fa-chevron-left"></i>Anterior
                         </button>
-                        <span>Página {pagina} de {totalPaginas}</span>
+                        <span>Página {paginaSegura} de {totalPaginas}</span>
                         <button
                             type="button"
-                            disabled={pagina >= totalPaginas}
+                            disabled={paginaSegura >= totalPaginas}
                             onClick={() => setPagina((p) => Math.min(totalPaginas, p + 1))}
                         >
                             Siguiente<i className="fas fa-chevron-right"></i>
@@ -1675,75 +1577,23 @@ function Clientes() {
                 </div>
             )}
 
-            {/* MODAL CAMBIAR PAQUETE */}
-            {modal === "paquete" && clienteActual && servicioPaqueteActual && (
-                <div className="saga-modal-overlay clientes-modal-overlay">
-                    <div className="saga-modal clientes-modal">
-                        <div className="saga-modal-header">
-                            <div>
-                                <h2>Cambiar paquete del servicio</h2>
-                                <p>{servicioPaqueteActual.folio} · {clienteActual.nombres}</p>
-                            </div>
-                            <button
-                                type="button"
-                                className="saga-btn-close"
-                                disabled={guardando}
-                                onClick={() => { setServicioPaqueteActual(null); setPestanaDetalle("servicios"); setModal("ver"); }}
-                            >
-                                <i className="fas fa-times"></i>
-                            </button>
-                        </div>
-                        <form onSubmit={guardarPaqueteServicio}>
-                            <div className="saga-modal-body clientes-form">
-                                {errorModal && <div className="clientes-error"><i className="fas fa-circle-exclamation"></i>{errorModal}</div>}
-                                <div className="clientes-form-grid">
-                                    <div className="saga-form-group clientes-span-2">
-                                        <span>Actual</span>
-                                        <strong>
-                                            {servicioPaqueteActual.tipo_codigo === "INTERNET"
-                                                ? servicioPaqueteActual.plan_nombre || "Sin plan"
-                                                : servicioPaqueteActual.paquete_tv_nombre || "Sin paquete"}
-                                        </strong>
-                                    </div>
-                                    {servicioPaqueteActual.tipo_codigo === "INTERNET" ? (
-                                        <label className="saga-form-group clientes-span-2">
-                                            <span>Nuevo plan de Internet *</span>
-                                            <select className="saga-select" value={paqueteForm.plan_internet_id} onChange={(e) => setPaqueteForm({ ...paqueteForm, plan_internet_id: e.target.value })} required>
-                                                <option value="">Selecciona un plan</option>
-                                                {catalogosServicio.planes.map((p) => (
-                                                    <option key={p.id} value={p.id}>
-                                                        {p.nombre} · {p.velocidad_bajada_mbps}/{p.velocidad_subida_mbps} Mbps · ${Number(p.precio).toFixed(2)}
-                                                    </option>
-                                                ))}
-                                            </select>
-                                        </label>
-                                    ) : (
-                                        <label className="saga-form-group clientes-span-2">
-                                            <span>Nuevo paquete de televisión *</span>
-                                            <select className="saga-select" value={paqueteForm.paquete_tv_id} onChange={(e) => setPaqueteForm({ ...paqueteForm, paquete_tv_id: e.target.value })} required>
-                                                <option value="">Selecciona un paquete</option>
-                                                {catalogosServicio.paquetes_tv.map((ptv) => (
-                                                    <option key={ptv.id} value={ptv.id}>{ptv.nombre} · ${Number(ptv.precio).toFixed(2)}</option>
-                                                ))}
-                                            </select>
-                                        </label>
-                                    )}
-                                    <label className="saga-form-group clientes-span-2">
-                                        <span>Motivo del cambio</span>
-                                        <textarea className="saga-textarea" rows="2" value={paqueteForm.motivo} onChange={(e) => setPaqueteForm({ ...paqueteForm, motivo: e.target.value })} />
-                                    </label>
-                                </div>
-                            </div>
-                            <div className="saga-modal-footer">
-                                <button type="button" className="saga-btn saga-btn-secondary" disabled={guardando} onClick={() => { setServicioPaqueteActual(null); setPestanaDetalle("servicios"); setModal("ver"); }}>Cancelar</button>
-                                <button type="submit" className="saga-btn saga-btn-primary" disabled={guardando}>
-                                    {guardando ? <><i className="fas fa-spinner fa-spin"></i>Guardando...</> : <><i className="fas fa-save"></i>Guardar paquete</>}
-                                </button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-            )}
+            {/* MODAL CAMBIAR PAQUETE (COMPONENTE MODULARIZADO) */}
+            <ModalPaqueteServicio
+                abierto={modal === "paquete"}
+                cliente={clienteActual}
+                servicio={servicioPaqueteActual}
+                catalogos={catalogosServicio}
+                onClose={() => {
+                    setServicioPaqueteActual(null);
+                    setPestanaDetalle("servicios");
+                    setModal("ver");
+                }}
+                onGuardado={async (msg) => {
+                    setMensaje(msg || "Paquete actualizado correctamente");
+                    await cargarServiciosCliente(clienteActual.id);
+                    await cargarClientes();
+                }}
+            />
 
             {/* MODAL DATOS TÉCNICOS (servicios_internet / servicios_tv) */}
             {modal === "tecnicos" && clienteActual && servicioTecnicoActual && (
@@ -1887,152 +1737,22 @@ function Clientes() {
                 </div>
             )}
 
-            {/* MODAL CREDENCIALES (cuentas_pppoe / cuentas_xtream) */}
-            {modal === "credenciales" && clienteActual && servicioCredencialActual && (
-                <div className="saga-modal-overlay clientes-modal-overlay">
-                    <div className="saga-modal saga-modal-lg clientes-modal">
-                        <div className="saga-modal-header">
-                            <div>
-                                <h2>
-                                    {servicioCredencialActual.tipo_codigo === "INTERNET"
-                                        ? "Cuenta PPPoE (MikroTik)"
-                                        : "Cuenta Xtream (Televisión)"}
-                                </h2>
-                                <p>{servicioCredencialActual.folio} · {clienteActual.nombres}</p>
-                            </div>
-                            <button
-                                type="button"
-                                className="saga-btn-close"
-                                disabled={guardando}
-                                onClick={() => { setServicioCredencialActual(null); setPestanaDetalle("servicios"); setModal("ver"); }}
-                            >
-                                <i className="fas fa-times"></i>
-                            </button>
-                        </div>
-                        <form onSubmit={guardarCredenciales}>
-                            <div className="saga-modal-body clientes-form">
-                                {errorModal && <div className="clientes-error"><i className="fas fa-circle-exclamation"></i>{errorModal}</div>}
-                                <div className="clientes-form-grid">
-                                    {servicioCredencialActual.tipo_codigo === "INTERNET" ? (
-                                        <>
-                                            <label className="saga-form-group">
-                                                <span>Router MikroTik *</span>
-                                                <select className="saga-select" value={credencialesForm.router_mikrotik_id} onChange={(e) => setCredencialesForm({ ...credencialesForm, router_mikrotik_id: e.target.value })} required>
-                                                    <option value="">Selecciona un router</option>
-                                                    {catalogosRed.routers.map((r) => (
-                                                        <option key={r.id} value={r.id}>{r.codigo} · {r.nombre} ({r.host})</option>
-                                                    ))}
-                                                </select>
-                                            </label>
-                                            <label className="saga-form-group">
-                                                <span>Usuario PPPoE *</span>
-                                                <input className="saga-input" value={credencialesForm.username_pppoe} onChange={(e) => setCredencialesForm({ ...credencialesForm, username_pppoe: e.target.value })} required />
-                                            </label>
-                                            <label className="saga-form-group">
-                                                <span>Contraseña PPPoE</span>
-                                                <div className="cliente-clave-input">
-                                                    <input
-                                                        className="saga-input"
-                                                        type={mostrarPasswordModal ? "text" : "password"}
-                                                        value={credencialesForm.password}
-                                                        onChange={(e) => setCredencialesForm({ ...credencialesForm, password: e.target.value })}
-                                                        placeholder="Dejar vacía para conservar la actual"
-                                                    />
-                                                    <button type="button" className="saga-btn saga-btn-secondary" onClick={() => setMostrarPasswordModal((v) => !v)}>
-                                                        <i className={`fas ${mostrarPasswordModal ? "fa-eye-slash" : "fa-eye"}`}></i>
-                                                    </button>
-                                                </div>
-                                            </label>
-                                            <label className="saga-form-group">
-                                                <span>Perfil MikroTik</span>
-                                                <input className="saga-input" value={credencialesForm.perfil_mikrotik} onChange={(e) => setCredencialesForm({ ...credencialesForm, perfil_mikrotik: e.target.value })} />
-                                            </label>
-                                            <label className="saga-form-group">
-                                                <span>IP remota</span>
-                                                <input className="saga-input" value={credencialesForm.ip_remota} onChange={(e) => setCredencialesForm({ ...credencialesForm, ip_remota: e.target.value })} />
-                                            </label>
-                                            <label className="saga-form-group">
-                                                <span>IP local</span>
-                                                <input className="saga-input" value={credencialesForm.ip_local} onChange={(e) => setCredencialesForm({ ...credencialesForm, ip_local: e.target.value })} />
-                                            </label>
-                                            <label className="saga-form-group">
-                                                <span>Caller ID / MAC</span>
-                                                <input className="saga-input" value={credencialesForm.caller_id} onChange={(e) => setCredencialesForm({ ...credencialesForm, caller_id: e.target.value })} />
-                                            </label>
-                                            <label className="saga-form-group">
-                                                <span>Estado deseado</span>
-                                                <select className="saga-select" value={credencialesForm.estado_deseado} onChange={(e) => setCredencialesForm({ ...credencialesForm, estado_deseado: e.target.value })}>
-                                                    <option value="ACTIVA">ACTIVA</option>
-                                                    <option value="SUSPENDIDA">SUSPENDIDA</option>
-                                                    <option value="DESHABILITADA">DESHABILITADA</option>
-                                                </select>
-                                            </label>
-                                            <label className="saga-form-group clientes-span-2">
-                                                <span>Comentario MikroTik</span>
-                                                <textarea className="saga-textarea" rows="2" value={credencialesForm.comentario_mikrotik} onChange={(e) => setCredencialesForm({ ...credencialesForm, comentario_mikrotik: e.target.value })} />
-                                            </label>
-                                        </>
-                                    ) : (
-                                        <>
-                                            <label className="saga-form-group">
-                                                <span>ID Servidor Xtream *</span>
-                                                <input className="saga-input" type="number" min="1" value={credencialesForm.servidor_xtream_id} onChange={(e) => setCredencialesForm({ ...credencialesForm, servidor_xtream_id: e.target.value })} required />
-                                            </label>
-                                            <label className="saga-form-group">
-                                                <span>Usuario Xtream *</span>
-                                                <input className="saga-input" value={credencialesForm.username} onChange={(e) => setCredencialesForm({ ...credencialesForm, username: e.target.value })} required />
-                                            </label>
-                                            <label className="saga-form-group">
-                                                <span>Contraseña Xtream</span>
-                                                <div className="cliente-clave-input">
-                                                    <input
-                                                        className="saga-input"
-                                                        type={mostrarPasswordModal ? "text" : "password"}
-                                                        value={credencialesForm.password}
-                                                        onChange={(e) => setCredencialesForm({ ...credencialesForm, password: e.target.value })}
-                                                        placeholder="Dejar vacía para conservar la actual"
-                                                    />
-                                                    <button type="button" className="saga-btn saga-btn-secondary" onClick={() => setMostrarPasswordModal((v) => !v)}>
-                                                        <i className={`fas ${mostrarPasswordModal ? "fa-eye-slash" : "fa-eye"}`}></i>
-                                                    </button>
-                                                </div>
-                                            </label>
-                                            <label className="saga-form-group">
-                                                <span>ID externo</span>
-                                                <input className="saga-input" value={credencialesForm.identificador_externo} onChange={(e) => setCredencialesForm({ ...credencialesForm, identificador_externo: e.target.value })} />
-                                            </label>
-                                            <label className="saga-form-group">
-                                                <span>Conexiones máximas</span>
-                                                <input className="saga-input" type="number" min="1" value={credencialesForm.conexiones_maximas} onChange={(e) => setCredencialesForm({ ...credencialesForm, conexiones_maximas: e.target.value })} />
-                                            </label>
-                                            <label className="saga-form-group">
-                                                <span>Estado</span>
-                                                <select className="saga-select" value={credencialesForm.estado} onChange={(e) => setCredencialesForm({ ...credencialesForm, estado: e.target.value })}>
-                                                    <option value="ACTIVA">ACTIVA</option>
-                                                    <option value="SUSPENDIDA">SUSPENDIDA</option>
-                                                    <option value="EXPIRADA">EXPIRADA</option>
-                                                    <option value="DESHABILITADA">DESHABILITADA</option>
-                                                    <option value="DESCONOCIDA">DESCONOCIDA</option>
-                                                </select>
-                                            </label>
-                                            <label className="saga-form-group clientes-span-2">
-                                                <span>Fecha de expiración</span>
-                                                <input className="saga-input" type="datetime-local" value={credencialesForm.fecha_expiracion} onChange={(e) => setCredencialesForm({ ...credencialesForm, fecha_expiracion: e.target.value })} />
-                                            </label>
-                                        </>
-                                    )}
-                                </div>
-                            </div>
-                            <div className="saga-modal-footer">
-                                <button type="button" className="saga-btn saga-btn-secondary" disabled={guardando} onClick={() => { setServicioCredencialActual(null); setPestanaDetalle("servicios"); setModal("ver"); }}>Cancelar</button>
-                                <button type="submit" className="saga-btn saga-btn-primary" disabled={guardando}>
-                                    {guardando ? <><i className="fas fa-spinner fa-spin"></i>Guardando...</> : <><i className="fas fa-save"></i>Guardar credenciales</>}
-                                </button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-            )}
+            {/* MODAL CREDENCIALES (COMPONENTE MODULARIZADO) */}
+            <ModalCredenciales
+                abierto={modal === "credenciales" && Boolean(clienteActual && servicioCredencialActual)}
+                onCerrar={() => {
+                    setServicioCredencialActual(null);
+                    setPestanaDetalle("servicios");
+                    setModal("ver");
+                }}
+                servicio={servicioCredencialActual}
+                formCredenciales={credencialesForm}
+                setFormCredenciales={setCredencialesForm}
+                routers={catalogosRed.routers || []}
+                guardando={guardando}
+                errorModal={errorModal}
+                onSubmit={guardarCredenciales}
+            />
 
             {/* MODAL CONSULTA CON PESTAÑAS: DATOS GENERALES Y SERVICIOS */}
             {modal === "ver" && clienteActual && (
