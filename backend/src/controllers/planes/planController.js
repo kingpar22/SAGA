@@ -1,53 +1,10 @@
+"use strict";
+
 const pool = require("../../config/database");
 const { randomUUID } = require("node:crypto");
 
 const texto = (v) => (typeof v === "string" ? v.trim() : "");
 
-const validarInternet = (body) => {
-  const nombre = texto(body.nombre);
-  const bajada = Number(body.velocidad_bajada_mbps);
-  const subida = Number(body.velocidad_subida_mbps);
-  const precio = Number(body.precio);
-  const descripcion = texto(body.descripcion) || null;
-
-  if (!nombre) return { error: "El nombre es obligatorio" };
-  if (
-    !Number.isFinite(bajada) ||
-    bajada <= 0 ||
-    !Number.isFinite(subida) ||
-    subida <= 0
-  ) {
-    return {
-      error: "Las velocidades de bajada y subida deben ser mayores a 0",
-    };
-  }
-  if (!Number.isFinite(precio) || precio < 0) {
-    return {
-      error: "El precio debe ser un número válido mayor o igual a 0",
-    };
-  }
-
-  return { nombre, bajada, subida, precio, descripcion };
-};
-
-const validarTv = (body) => {
-  const nombre = texto(body.nombre);
-  const precio = Number(body.precio);
-  const descripcion = texto(body.descripcion) || null;
-
-  if (!nombre) return { error: "El nombre del paquete de TV es obligatorio" };
-  if (!Number.isFinite(precio) || precio < 0) {
-    return {
-      error: "El precio debe ser un número válido mayor o igual a 0",
-    };
-  }
-
-  return { nombre, precio, descripcion };
-};
-
-// ==========================================
-// PLANES DE INTERNET (planes_internet)
-// ==========================================
 const listarPlanes = async (req, res) => {
   try {
     const [planes] = await pool.query(`
@@ -68,8 +25,13 @@ const listarPlanes = async (req, res) => {
 
 const crearPlan = async (req, res) => {
   try {
-    const v = validarInternet(req.body || {});
-    if (v.error) return res.status(400).json({ ok: false, mensaje: v.error });
+    const datos = req.validado || {
+      nombre: texto(req.body?.nombre),
+      bajada: Number(req.body?.velocidad_bajada_mbps),
+      subida: Number(req.body?.velocidad_subida_mbps),
+      precio: Number(req.body?.precio),
+      descripcion: texto(req.body?.descripcion) || null,
+    };
 
     const codigo = `PLAN_${randomUUID().replace(/-/g, "").slice(0, 20).toUpperCase()}`;
 
@@ -78,14 +40,14 @@ const crearPlan = async (req, res) => {
       INSERT INTO planes_internet
       (codigo, nombre, velocidad_bajada_mbps, velocidad_subida_mbps,
        precio, descripcion, activo, vigente_desde, vigente_hasta)
-      VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, 1, NULL, NULL)
     `,
-      [codigo, v.nombre, v.bajada, v.subida, v.precio, v.descripcion, null, null]
+      [codigo, datos.nombre, datos.bajada, datos.subida, datos.precio, datos.descripcion]
     );
 
     return res.status(201).json({
       ok: true,
-      mensaje: `Plan ${v.nombre} creado correctamente`,
+      mensaje: `Plan ${datos.nombre} creado correctamente`,
       id: r.insertId,
     });
   } catch (error) {
@@ -101,8 +63,13 @@ const editarPlan = async (req, res) => {
     const id = Number(req.params.id);
     if (!id) return res.status(400).json({ ok: false, mensaje: "Plan no válido" });
 
-    const v = validarInternet(req.body || {});
-    if (v.error) return res.status(400).json({ ok: false, mensaje: v.error });
+    const datos = req.validado || {
+      nombre: texto(req.body?.nombre),
+      bajada: Number(req.body?.velocidad_bajada_mbps),
+      subida: Number(req.body?.velocidad_subida_mbps),
+      precio: Number(req.body?.precio),
+      descripcion: texto(req.body?.descripcion) || null,
+    };
 
     const [[existe]] = await pool.query(
       "SELECT id FROM planes_internet WHERE id = ? LIMIT 1",
@@ -117,12 +84,12 @@ const editarPlan = async (req, res) => {
           velocidad_subida_mbps = ?, precio = ?, descripcion = ?
       WHERE id = ?
     `,
-      [v.nombre, v.bajada, v.subida, v.precio, v.descripcion, id]
+      [datos.nombre, datos.bajada, datos.subida, datos.precio, datos.descripcion, id]
     );
 
     return res.json({
       ok: true,
-      mensaje: `Plan ${v.nombre} actualizado correctamente`,
+      mensaje: `Plan ${datos.nombre} actualizado correctamente`,
     });
   } catch (error) {
     console.error("Error editando plan de internet:", error);
@@ -148,10 +115,7 @@ const cambiarEstadoPlan = async (req, res) => {
     );
     if (!plan) return res.status(404).json({ ok: false, mensaje: "Plan no encontrado" });
 
-    await pool.query(
-      "UPDATE planes_internet SET activo = ? WHERE id = ?",
-      [activo, id]
-    );
+    await pool.query("UPDATE planes_internet SET activo = ? WHERE id = ?", [activo, id]);
 
     return res.json({
       ok: true,
@@ -166,13 +130,11 @@ const cambiarEstadoPlan = async (req, res) => {
   }
 };
 
-// ==========================================
-// PLANES DE TELEVISIÓN (paquetes_tv)
-// ==========================================
 const listarPlanesTv = async (req, res) => {
   try {
     const [planes] = await pool.query(`
-      SELECT id, codigo, nombre, precio, descripcion, activo
+      SELECT id, codigo, codigo_externo, nombre, precio,
+             descripcion, activo, created_at, updated_at
       FROM paquetes_tv
       ORDER BY activo DESC, precio ASC, nombre ASC
     `);
@@ -187,22 +149,27 @@ const listarPlanesTv = async (req, res) => {
 
 const crearPlanTv = async (req, res) => {
   try {
-    const v = validarTv(req.body || {});
-    if (v.error) return res.status(400).json({ ok: false, mensaje: v.error });
+    const datos = req.validado || {
+      nombre: texto(req.body?.nombre),
+      precio: Number(req.body?.precio),
+      descripcion: texto(req.body?.descripcion) || null,
+      codigoExterno: texto(req.body?.codigo_externo) || null,
+    };
 
     const codigo = `TV_${randomUUID().replace(/-/g, "").slice(0, 20).toUpperCase()}`;
 
     const [r] = await pool.query(
       `
-      INSERT INTO paquetes_tv (codigo, nombre, precio, descripcion, activo)
-      VALUES (?, ?, ?, ?, 1)
+      INSERT INTO paquetes_tv
+      (codigo, codigo_externo, nombre, precio, descripcion, activo)
+      VALUES (?, ?, ?, ?, ?, 1)
     `,
-      [codigo, v.nombre, v.precio, v.descripcion]
+      [codigo, datos.codigoExterno, datos.nombre, datos.precio, datos.descripcion]
     );
 
     return res.status(201).json({
       ok: true,
-      mensaje: `Plan de TV ${v.nombre} creado correctamente`,
+      mensaje: `Plan de TV ${datos.nombre} creado correctamente`,
       id: r.insertId,
     });
   } catch (error) {
@@ -220,8 +187,12 @@ const editarPlanTv = async (req, res) => {
       return res.status(400).json({ ok: false, mensaje: "Plan de TV no válido" });
     }
 
-    const v = validarTv(req.body || {});
-    if (v.error) return res.status(400).json({ ok: false, mensaje: v.error });
+    const datos = req.validado || {
+      nombre: texto(req.body?.nombre),
+      precio: Number(req.body?.precio),
+      descripcion: texto(req.body?.descripcion) || null,
+      codigoExterno: texto(req.body?.codigo_externo) || null,
+    };
 
     const [[existe]] = await pool.query(
       "SELECT id FROM paquetes_tv WHERE id = ? LIMIT 1",
@@ -234,15 +205,15 @@ const editarPlanTv = async (req, res) => {
     await pool.query(
       `
       UPDATE paquetes_tv
-      SET nombre = ?, precio = ?, descripcion = ?
+      SET nombre = ?, precio = ?, descripcion = ?, codigo_externo = ?
       WHERE id = ?
     `,
-      [v.nombre, v.precio, v.descripcion, id]
+      [datos.nombre, datos.precio, datos.descripcion, datos.codigoExterno, id]
     );
 
     return res.json({
       ok: true,
-      mensaje: `Plan de TV ${v.nombre} actualizado correctamente`,
+      mensaje: `Plan de TV ${datos.nombre} actualizado correctamente`,
     });
   } catch (error) {
     console.error("Error editando plan de TV:", error);
@@ -270,10 +241,7 @@ const cambiarEstadoPlanTv = async (req, res) => {
       return res.status(404).json({ ok: false, mensaje: "Plan de TV no encontrado" });
     }
 
-    await pool.query(
-      "UPDATE paquetes_tv SET activo = ? WHERE id = ?",
-      [activo, id]
-    );
+    await pool.query("UPDATE paquetes_tv SET activo = ? WHERE id = ?", [activo, id]);
 
     return res.json({
       ok: true,

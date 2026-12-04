@@ -1,8 +1,16 @@
+"use strict";
+
 const express = require("express");
 const router = express.Router();
 
 const { verificarToken } = require("../../middleware/authMiddleware");
 const { requerirPermiso } = require("../../middleware/permisoMiddleware");
+const { validarRequest } = require("../../middleware/validarRequest");
+const {
+  validarPayloadPlanInternet,
+  validarPayloadPlanTv,
+  validarEstadoPlan,
+} = require("../../validators/Planes/planValidator");
 
 const {
   listarPlanes,
@@ -15,50 +23,51 @@ const {
   cambiarEstadoPlanTv,
 } = require("../../controllers/planes/planController");
 
-// ==========================================
-// PLANES DE TV (paquetes_tv)
-// ==========================================
-router.get(
-  "/tv",
-  verificarToken,
-  requerirPermiso("planes.ver"),
-  listarPlanesTv
-);
-
+// Planes de TV (paquetes_tv)
+router.get("/tv", verificarToken, requerirPermiso("planes.ver"), listarPlanesTv);
 router.post(
   "/tv",
   verificarToken,
   requerirPermiso("planes.crear"),
+  validarRequest(validarPayloadPlanTv),
   crearPlanTv
 );
-
 router.put(
   "/tv/:id",
   verificarToken,
   requerirPermiso("planes.editar"),
+  validarRequest(validarPayloadPlanTv),
   editarPlanTv
 );
-
 router.patch(
   "/tv/:id/estado",
   verificarToken,
   requerirPermiso("planes.estado"),
+  validarRequest(validarEstadoPlan),
   cambiarEstadoPlanTv
 );
 
-// ==========================================
-// PLANES DE INTERNET (planes_internet)
-// ==========================================
+// Planes de Internet (planes_internet)
 router.get("/", verificarToken, requerirPermiso("planes.ver"), listarPlanes);
-
-router.post("/", verificarToken, requerirPermiso("planes.crear"), crearPlan);
-
-router.put("/:id", verificarToken, requerirPermiso("planes.editar"), editarPlan);
-
+router.post(
+  "/",
+  verificarToken,
+  requerirPermiso("planes.crear"),
+  validarRequest(validarPayloadPlanInternet),
+  crearPlan
+);
+router.put(
+  "/:id",
+  verificarToken,
+  requerirPermiso("planes.editar"),
+  validarRequest(validarPayloadPlanInternet),
+  editarPlan
+);
 router.patch(
   "/:id/estado",
   verificarToken,
   requerirPermiso("planes.estado"),
+  validarRequest(validarEstadoPlan),
   cambiarEstadoPlan
 );
 
