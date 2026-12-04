@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { apiRequest } from "../../servicios/apiClient.js";
 import { useFormSaga } from "../../hooks/useFormSaga.js";
 import {
-  validarCorreo,
+  validarEmail,
   validarLongitud,
   validarRequerido,
   validarTelefonoMX,
@@ -30,6 +30,30 @@ const FORM_INICIAL = {
   observaciones: "",
 };
 
+function construirPayloadCliente(form) {
+  const limpio = (val) => (typeof val === "string" ? val.trim() : val ?? "");
+  return {
+    tipo_persona: form.tipo_persona || "FISICA",
+    nombres: limpio(form.nombres),
+    apellido_paterno: limpio(form.apellido_paterno),
+    apellido_materno: limpio(form.apellido_materno),
+    nombre_comercial: limpio(form.nombre_comercial),
+    telefono: limpio(form.telefono),
+    whatsapp: limpio(form.whatsapp),
+    correo: limpio(form.correo),
+    calle: limpio(form.calle),
+    numero_exterior: limpio(form.numero_exterior),
+    numero_interior: limpio(form.numero_interior),
+    colonia: limpio(form.colonia),
+    codigo_postal: limpio(form.codigo_postal),
+    municipio: limpio(form.municipio),
+    estado_geografico: limpio(form.estado_geografico),
+    pais: limpio(form.pais) || "México",
+    referencias: limpio(form.referencias),
+    observaciones: limpio(form.observaciones),
+  };
+}
+
 export default function ModalFormCliente({
   abierto,
   cliente,
@@ -55,7 +79,10 @@ export default function ModalFormCliente({
       resetForm({
         ...FORM_INICIAL,
         ...Object.fromEntries(
-          Object.keys(FORM_INICIAL).map((k) => [k, cliente[k] ?? FORM_INICIAL[k]])
+          Object.keys(FORM_INICIAL).map((k) => [
+            k,
+            cliente[k] ?? FORM_INICIAL[k],
+          ])
         ),
       });
     } else {
@@ -71,20 +98,42 @@ export default function ModalFormCliente({
     e.preventDefault();
     setErrorGeneral("");
 
+    const payload = construirPayloadCliente(form);
+
     const esValido = validar({
       nombres: [
-        validarRequerido(form.nombres, "El nombre"),
-        validarLongitud(form.nombres, { min: 2, max: 150, etiqueta: "El nombre" }),
+        validarRequerido(payload.nombres, "El nombre"),
+        validarLongitud(payload.nombres, {
+          min: 2,
+          max: 150,
+          etiqueta: "El nombre",
+        }),
       ],
-      telefono: [validarTelefonoMX(form.telefono, { requerido: true, etiqueta: "El teléfono" })],
-      whatsapp: [validarTelefonoMX(form.whatsapp, { requerido: false, etiqueta: "El WhatsApp" })],
-      correo: [validarCorreo(form.correo, { requerido: false })],
-      calle: [validarRequerido(form.calle, "La calle")],
-      numero_exterior: [validarRequerido(form.numero_exterior, "El número exterior")],
-      colonia: [validarRequerido(form.colonia, "La colonia")],
-      codigo_postal: [validarRequerido(form.codigo_postal, "El código postal")],
-      municipio: [validarRequerido(form.municipio, "El municipio")],
-      estado_geografico: [validarRequerido(form.estado_geografico, "El estado")],
+      telefono: [
+        validarTelefonoMX(payload.telefono, {
+          requerido: true,
+          etiqueta: "El teléfono",
+        }),
+      ],
+      whatsapp: [
+        validarTelefonoMX(payload.whatsapp, {
+          requerido: false,
+          etiqueta: "El WhatsApp",
+        }),
+      ],
+      correo: [validarEmail(payload.correo, { requerido: false })],
+      calle: [validarRequerido(payload.calle, "La calle")],
+      numero_exterior: [
+        validarRequerido(payload.numero_exterior, "El número exterior"),
+      ],
+      colonia: [validarRequerido(payload.colonia, "La colonia")],
+      codigo_postal: [
+        validarRequerido(payload.codigo_postal, "El código postal"),
+      ],
+      municipio: [validarRequerido(payload.municipio, "El municipio")],
+      estado_geografico: [
+        validarRequerido(payload.estado_geografico, "El estado"),
+      ],
     });
 
     if (!esValido) return;
@@ -95,7 +144,7 @@ export default function ModalFormCliente({
         editando ? `/clientes/${cliente.id}` : "/clientes",
         {
           method: editando ? "PUT" : "POST",
-          body: JSON.stringify(form),
+          body: JSON.stringify(payload),
         }
       );
 
@@ -116,7 +165,9 @@ export default function ModalFormCliente({
   return (
     <div
       className="saga-modal-overlay clientes-modal-overlay"
-      onMouseDown={(e) => e.target === e.currentTarget && !guardando && onClose?.()}
+      onMouseDown={(e) =>
+        e.target === e.currentTarget && !guardando && onClose?.()
+      }
     >
       <div className="saga-modal saga-modal-lg clientes-modal">
         <div className="saga-modal-header">
@@ -127,6 +178,7 @@ export default function ModalFormCliente({
           <button
             type="button"
             className="saga-btn-close"
+            aria-label="Cerrar"
             disabled={guardando}
             onClick={() => onClose?.()}
           >
@@ -303,7 +355,9 @@ export default function ModalFormCliente({
                   disabled={guardando}
                 />
                 {errores.numero_exterior && (
-                  <span className="saga-field-error">{errores.numero_exterior}</span>
+                  <span className="saga-field-error">
+                    {errores.numero_exterior}
+                  </span>
                 )}
               </label>
 
@@ -342,7 +396,9 @@ export default function ModalFormCliente({
                   disabled={guardando}
                 />
                 {errores.codigo_postal && (
-                  <span className="saga-field-error">{errores.codigo_postal}</span>
+                  <span className="saga-field-error">
+                    {errores.codigo_postal}
+                  </span>
                 )}
               </label>
 
@@ -370,7 +426,9 @@ export default function ModalFormCliente({
                   disabled={guardando}
                 />
                 {errores.estado_geografico && (
-                  <span className="saga-field-error">{errores.estado_geografico}</span>
+                  <span className="saga-field-error">
+                    {errores.estado_geografico}
+                  </span>
                 )}
               </label>
 

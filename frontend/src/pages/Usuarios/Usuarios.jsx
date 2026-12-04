@@ -4,6 +4,9 @@
 import { useEffect, useMemo, useState } from "react";
 import "./Usuarios.css";
 import HistorialUsuario from "./HistorialUsuario.jsx";
+import ModalFormUsuario from "../../componentes/Usuarios/ModalFormUsuario.jsx";
+import ModalPasswordUsuario from "../../componentes/Usuarios/ModalPasswordUsuario.jsx";
+import ModalEstadoUsuario from "../../componentes/Usuarios/ModalEstadoUsuario.jsx";
 import { API_URL } from "../../servicios/api.js";
 function Usuarios() {
     // ==========================================
@@ -50,17 +53,6 @@ function Usuarios() {
         useState(false);
     const [errorFormulario, setErrorFormulario] =
         useState("");
-    const [mostrarPassword, setMostrarPassword] =
-        useState(false);
-    const [nuevoUsuario, setNuevoUsuario] =
-        useState({
-            nombre_mostrar: "",
-            username: "",
-            email: "",
-            rol_id: "",
-            password: "",
-            estado: "ACTIVO"
-        });
     // ==========================================
     // ESTADOS - VER USUARIO
     // ==========================================
@@ -79,14 +71,6 @@ function Usuarios() {
         useState(false);
     const [errorEdicion, setErrorEdicion] =
         useState("");
-    const [usuarioEdicion, setUsuarioEdicion] =
-        useState({
-            nombre_mostrar: "",
-            username: "",
-            email: "",
-            rol_id: "",
-            estado: "ACTIVO"
-        });
     // ==========================================
     // ESTADOS - RESTABLECER CONTRASEÑA
     // ==========================================
@@ -98,19 +82,6 @@ function Usuarios() {
         useState(false);
     const [errorPassword, setErrorPassword] =
         useState("");
-    const [
-        mostrarNuevaPassword,
-        setMostrarNuevaPassword
-    ] = useState(false);
-    const [
-        mostrarConfirmarPassword,
-        setMostrarConfirmarPassword
-    ] = useState(false);
-    const [formPassword, setFormPassword] =
-        useState({
-            password: "",
-            confirmarPassword: ""
-        });
     // ==========================================
     // ESTADOS - ACTIVAR / DESACTIVAR
     // ==========================================
@@ -149,27 +120,25 @@ function Usuarios() {
     const [paginaActual, setPaginaActual] =
         useState(1);
 
-        // ==========================================
-// HISTORIAL GENERAL DE USUARIOS
-// ==========================================
+    // ==========================================
+    // HISTORIAL GENERAL DE USUARIOS
+    // ==========================================
+    const [usuarioParaHistorial, setUsuarioParaHistorial] =
+        useState(null);
+    const [modalHistorialAbierto, setModalHistorialAbierto] =
+        useState(false);
 
-const [usuarioParaHistorial, setUsuarioParaHistorial] =
-    useState(null);
+    // Abrir historial
+    const abrirHistorialGeneral = (usuario) => {
+        setUsuarioParaHistorial(usuario);
+        setModalHistorialAbierto(true);
+    };
 
-const [modalHistorialAbierto, setModalHistorialAbierto] =
-    useState(false);
-
-// Abrir historial
-const abrirHistorialGeneral = (usuario) => {
-    setUsuarioParaHistorial(usuario);
-    setModalHistorialAbierto(true);
-};
-
-// Cerrar historial
-const cerrarHistorialGeneral = () => {
-    setModalHistorialAbierto(false);
-    setUsuarioParaHistorial(null);
-};
+    // Cerrar historial
+    const cerrarHistorialGeneral = () => {
+        setModalHistorialAbierto(false);
+        setUsuarioParaHistorial(null);
+    };
 
     // ==========================================
     // ESTADOS - ACCESOS ESPECIALES
@@ -404,30 +373,8 @@ const cerrarHistorialGeneral = () => {
         if (guardando) return;
         setModalAbierto(false);
         setErrorFormulario("");
-        setMostrarPassword(false);
-        setNuevoUsuario({
-            nombre_mostrar: "",
-            username: "",
-            email: "",
-            rol_id: "",
-            password: "",
-            estado: "ACTIVO"
-        });
     };
-    const manejarCambioNuevoUsuario = (e) => {
-        const {
-            name,
-            value
-        } = e.target;
-        setNuevoUsuario(
-            (actual) => ({
-                ...actual,
-                [name]: value
-            })
-        );
-    };
-    const crearNuevoUsuario = async (e) => {
-        e.preventDefault();
+    const crearNuevoUsuario = async (datosUsuario) => {
         setErrorFormulario("");
         setGuardando(true);
         try {
@@ -442,12 +389,7 @@ const cerrarHistorialGeneral = () => {
                         Authorization:
                             `Bearer ${token}`
                     },
-                    body: JSON.stringify({
-                        ...nuevoUsuario,
-                        rol_id: Number(
-                            nuevoUsuario.rol_id
-                        )
-                    })
+                    body: JSON.stringify(datosUsuario)
                 }
             );
             const datos = await respuesta.json();
@@ -458,15 +400,6 @@ const cerrarHistorialGeneral = () => {
                 );
             }
             setModalAbierto(false);
-            setNuevoUsuario({
-                nombre_mostrar: "",
-                username: "",
-                email: "",
-                rol_id: "",
-                password: "",
-                estado: "ACTIVO"
-            });
-            setMostrarPassword(false);
             await cargarUsuarios();
             mostrarAviso(
                 datos.mensaje ||
@@ -501,20 +434,6 @@ const cerrarHistorialGeneral = () => {
     const abrirModalEditar = async (usuario) => {
         setUsuarioEditando(usuario);
         setErrorEdicion("");
-        setUsuarioEdicion({
-            nombre_mostrar:
-                usuario.nombre_mostrar || "",
-            username:
-                usuario.username || "",
-            email:
-                usuario.email || "",
-            rol_id:
-                usuario.rol_id
-                    ? String(usuario.rol_id)
-                    : "",
-            estado:
-                usuario.estado || "ACTIVO"
-        });
         setModalEditar(true);
         try {
             const token = obtenerToken();
@@ -552,28 +471,8 @@ const cerrarHistorialGeneral = () => {
         setModalEditar(false);
         setUsuarioEditando(null);
         setErrorEdicion("");
-        setUsuarioEdicion({
-            nombre_mostrar: "",
-            username: "",
-            email: "",
-            rol_id: "",
-            estado: "ACTIVO"
-        });
     };
-    const manejarCambioEdicion = (e) => {
-        const {
-            name,
-            value
-        } = e.target;
-        setUsuarioEdicion(
-            (actual) => ({
-                ...actual,
-                [name]: value
-            })
-        );
-    };
-    const guardarEdicionUsuario = async (e) => {
-        e.preventDefault();
+    const guardarEdicionUsuario = async (datosEdicion) => {
         if (!usuarioEditando) {
             return;
         }
@@ -591,12 +490,7 @@ const cerrarHistorialGeneral = () => {
                         Authorization:
                             `Bearer ${token}`
                     },
-                    body: JSON.stringify({
-                        ...usuarioEdicion,
-                        rol_id: Number(
-                            usuarioEdicion.rol_id
-                        )
-                    })
+                    body: JSON.stringify(datosEdicion)
                 }
             );
             const datos = await respuesta.json();
@@ -608,13 +502,6 @@ const cerrarHistorialGeneral = () => {
             }
             setModalEditar(false);
             setUsuarioEditando(null);
-            setUsuarioEdicion({
-                nombre_mostrar: "",
-                username: "",
-                email: "",
-                rol_id: "",
-                estado: "ACTIVO"
-            });
             await cargarUsuarios();
             mostrarAviso(
                 datos.mensaje ||
@@ -637,13 +524,7 @@ const cerrarHistorialGeneral = () => {
     // ==========================================
     const abrirModalPassword = (usuario) => {
         setUsuarioPassword(usuario);
-        setFormPassword({
-            password: "",
-            confirmarPassword: ""
-        });
         setErrorPassword("");
-        setMostrarNuevaPassword(false);
-        setMostrarConfirmarPassword(false);
         setModalPassword(true);
     };
     const cerrarModalPassword = () => {
@@ -651,48 +532,12 @@ const cerrarHistorialGeneral = () => {
         setModalPassword(false);
         setUsuarioPassword(null);
         setErrorPassword("");
-        setFormPassword({
-            password: "",
-            confirmarPassword: ""
-        });
-        setMostrarNuevaPassword(false);
-        setMostrarConfirmarPassword(false);
     };
-    const manejarCambioPassword = (e) => {
-        const {
-            name,
-            value
-        } = e.target;
-        setFormPassword(
-            (actual) => ({
-                ...actual,
-                [name]: value
-            })
-        );
-    };
-    const guardarNuevaPassword = async (e) => {
-        e.preventDefault();
+    const guardarNuevaPassword = async (nuevaPassword) => {
         if (!usuarioPassword) {
             return;
         }
         setErrorPassword("");
-        if (
-            formPassword.password.length < 8
-        ) {
-            setErrorPassword(
-                "La contraseña debe tener al menos 8 caracteres"
-            );
-            return;
-        }
-        if (
-            formPassword.password !==
-            formPassword.confirmarPassword
-        ) {
-            setErrorPassword(
-                "Las contraseñas no coinciden"
-            );
-            return;
-        }
         try {
             setGuardandoPassword(true);
             const token = obtenerToken();
@@ -707,8 +552,7 @@ const cerrarHistorialGeneral = () => {
                             `Bearer ${token}`
                     },
                     body: JSON.stringify({
-                        password:
-                            formPassword.password
+                        password: nuevaPassword
                     })
                 }
             );
@@ -721,12 +565,6 @@ const cerrarHistorialGeneral = () => {
             }
             setModalPassword(false);
             setUsuarioPassword(null);
-            setFormPassword({
-                password: "",
-                confirmarPassword: ""
-            });
-            setMostrarNuevaPassword(false);
-            setMostrarConfirmarPassword(false);
             mostrarAviso(
                 datos.mensaje ||
                 "Contraseña restablecida correctamente"
@@ -1434,7 +1272,7 @@ const cerrarHistorialGeneral = () => {
                     return "";
             }
         };
-            // ==========================================
+    // ==========================================
     // INTERFAZ
     // ==========================================
     return (
@@ -1706,7 +1544,7 @@ const cerrarHistorialGeneral = () => {
                                                          🕘
                                                      </button>
                                                     )}
-                                                     {/* ACCESOS ESPECIALES */}
+                                                    {/* ACCESOS ESPECIALES */}
                                                     {puedeVerAccesosEspeciales &&
                                                         !esSuperadmin(usuario) && (
                                                             <button
@@ -1794,241 +1632,27 @@ const cerrarHistorialGeneral = () => {
                 </div>
             </div>
             {/* ==========================================
-                MODAL NUEVO USUARIO
+                MODALES NUEVO / EDITAR USUARIO
             ========================================== */}
-            {modalAbierto && (
-                <div
-                    className="usuario-modal-overlay saga-modal-overlay"
-                    onMouseDown={(e) => {
-                        if (
-                            e.target ===
-                            e.currentTarget
-                        ) {
-                            cerrarModalNuevoUsuario();
-                        }
-                    }}
-                >
-                    <div
-                        className="usuario-modal"
-                        role="dialog"
-                        aria-modal="true"
-                    >
-                        <div className="usuario-modal-header">
-                            <div>
-                                <h2>
-                                    Nuevo usuario
-                                </h2>
-                                <p>
-                                    Crea una nueva cuenta
-                                    de acceso al sistema.
-                                </p>
-                            </div>
-                            <button
-                                type="button"
-                                className="usuario-modal-cerrar saga-btn-close"
-                                onClick={
-                                    cerrarModalNuevoUsuario
-                                }
-                                disabled={guardando}
-                            >
-                                ×
-                            </button>
-                        </div>
-                        <form
-                            className="usuario-form"
-                            onSubmit={crearNuevoUsuario}
-                            noValidate
-                        >
-                            <div className="usuario-form-group saga-form-group">
-                                <label htmlFor="nombre_mostrar">
-                                    Nombre para mostrar
-                                </label>
-                                <input
-                                    id="nombre_mostrar"
-                                    name="nombre_mostrar"
-                                    type="text"
-                                    value={
-                                        nuevoUsuario.nombre_mostrar
-                                    }
-                                    onChange={
-                                        manejarCambioNuevoUsuario
-                                    }
-                                    disabled={guardando}
-                                    required
-                                />
-                            </div>
-                            <div className="usuario-form-row saga-form-row">
-                                <div className="usuario-form-group saga-form-group">
-                                    <label htmlFor="username">
-                                        Usuario
-                                    </label>
-                                    <input
-                                        id="username"
-                                        name="username"
-                                        type="text"
-                                        value={
-                                            nuevoUsuario.username
-                                        }
-                                        onChange={
-                                            manejarCambioNuevoUsuario
-                                        }
-                                        disabled={guardando}
-                                        autoComplete="off"
-                                        required
-                                    />
-                                </div>
-                                <div className="usuario-form-group saga-form-group">
-                                    <label htmlFor="email">
-                                        Correo
-                                    </label>
-                                    <input
-                                        id="email"
-                                        name="email"
-                                        type="email"
-                                        value={
-                                            nuevoUsuario.email
-                                        }
-                                        onChange={
-                                            manejarCambioNuevoUsuario
-                                        }
-                                        disabled={guardando}
-                                    />
-                                </div>
-                            </div>
-                            <div className="usuario-form-row saga-form-row">
-                                <div className="usuario-form-group saga-form-group">
-                                    <label htmlFor="rol_id">
-                                        Rol
-                                    </label>
-                                    <select
-                                        id="rol_id"
-                                        name="rol_id"
-                                        value={
-                                            nuevoUsuario.rol_id
-                                        }
-                                        onChange={
-                                            manejarCambioNuevoUsuario
-                                        }
-                                        disabled={guardando}
-                                        required
-                                    >
-                                        <option value="">
-                                            Selecciona un rol
-                                        </option>
-                                        {roles.map(
-                                            (rol) => (
-                                                <option
-                                                    key={rol.id}
-                                                    value={rol.id}
-                                                >
-                                                    {rol.nombre}
-                                                </option>
-                                            )
-                                        )}
-                                    </select>
-                                </div>
-                                <div className="usuario-form-group saga-form-group">
-                                    <label htmlFor="estado">
-                                        Estado
-                                    </label>
-                                    <select
-                                        id="estado"
-                                        name="estado"
-                                        value={
-                                            nuevoUsuario.estado
-                                        }
-                                        onChange={
-                                            manejarCambioNuevoUsuario
-                                        }
-                                        disabled={guardando}
-                                    >
-                                        <option value="ACTIVO">
-                                            Activo
-                                        </option>
-                                        <option value="INACTIVO">
-                                            Inactivo
-                                        </option>
-                                        <option value="BLOQUEADO">
-                                            Bloqueado
-                                        </option>
-                                    </select>
-                                </div>
-                            </div>
-                            <div className="usuario-form-group saga-form-group">
-                                <label htmlFor="password">
-                                    Contraseña
-                                </label>
-                                <div className="usuario-password">
-                                    <input
-                                        id="password"
-                                        name="password"
-                                        type={
-                                            mostrarPassword
-                                                ? "text"
-                                                : "password"
-                                        }
-                                        value={
-                                            nuevoUsuario.password
-                                        }
-                                        onChange={
-                                            manejarCambioNuevoUsuario
-                                        }
-                                        disabled={guardando}
-                                        minLength={8}
-                                        autoComplete="new-password"
-                                        required
-                                    />
-                                    <button
-                                        type="button"
-                                        onClick={() =>
-                                            setMostrarPassword(
-                                                !mostrarPassword
-                                            )
-                                        }
-                                        disabled={guardando}
-                                    >
-                                        {mostrarPassword
-                                            ? "Ocultar"
-                                            : "Mostrar"}
-                                    </button>
-                                </div>
-                            </div>
-                            {errorFormulario && (
-                                <div className="usuario-form-error saga-form-error">
-                                    {errorFormulario}
-                                </div>
-                            )}
-                            <div className="usuario-modal-actions">
-                                <button
-                                    type="button"
-                                    className="btn-cancelar saga-btn saga-btn-secondary"
-                                    onClick={
-                                        cerrarModalNuevoUsuario
-                                    }
-                                    disabled={guardando}
-                                >
-                                    Cancelar
-                                </button>
-                                <button
-                                    type="submit"
-                                    className="btn-crear saga-btn saga-btn-primary"
-                                    disabled={
-                                        guardando ||
-                                        !nuevoUsuario.nombre_mostrar.trim() ||
-                                        !nuevoUsuario.username.trim() ||
-                                        !nuevoUsuario.rol_id ||
-                                        nuevoUsuario.password.length < 8
-                                    }
-                                >
-                                    {guardando
-                                        ? "Guardando..."
-                                        : "Crear usuario"}
-                                </button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-            )}
+            <ModalFormUsuario
+                abierto={modalAbierto}
+                modo="crear"
+                roles={roles}
+                guardando={guardando}
+                error={errorFormulario}
+                onCerrar={cerrarModalNuevoUsuario}
+                onGuardar={crearNuevoUsuario}
+            />
+            <ModalFormUsuario
+                abierto={modalEditar && Boolean(usuarioEditando)}
+                modo="editar"
+                usuario={usuarioEditando}
+                roles={roles}
+                guardando={guardandoEdicion}
+                error={errorEdicion}
+                onCerrar={cerrarModalEditar}
+                onGuardar={guardarEdicionUsuario}
+            />
             {/* ==========================================
                 MODAL VER USUARIO
             ========================================== */}
@@ -2153,476 +1777,37 @@ const cerrarHistorialGeneral = () => {
                 </div>
             )}
             {/* ==========================================
-                MODAL EDITAR USUARIO
-            ========================================== */}
-            {modalEditar && usuarioEditando && (
-                <div
-                    className="usuario-modal-overlay saga-modal-overlay"
-                    onMouseDown={(e) => {
-                        if (
-                            e.target ===
-                            e.currentTarget
-                        ) {
-                            cerrarModalEditar();
-                        }
-                    }}
-                >
-                    <div className="usuario-modal">
-                        <div className="usuario-modal-header">
-                            <div>
-                                <h2>
-                                    Editar usuario
-                                </h2>
-                                <p>
-                                    Modifica la información
-                                    de la cuenta.
-                                </p>
-                            </div>
-                            <button
-                                type="button"
-                                className="usuario-modal-cerrar saga-btn-close"
-                                onClick={cerrarModalEditar}
-                                disabled={guardandoEdicion}
-                            >
-                                ×
-                            </button>
-                        </div>
-                        <form
-                            className="usuario-form"
-                            onSubmit={
-                                guardarEdicionUsuario
-                            }
-                            noValidate
-                        >
-                            <div className="usuario-form-group saga-form-group">
-                                <label htmlFor="editar_nombre_mostrar">
-                                    Nombre para mostrar
-                                </label>
-                                <input
-                                    id="editar_nombre_mostrar"
-                                    name="nombre_mostrar"
-                                    type="text"
-                                    value={
-                                        usuarioEdicion.nombre_mostrar
-                                    }
-                                    onChange={
-                                        manejarCambioEdicion
-                                    }
-                                    disabled={
-                                        guardandoEdicion
-                                    }
-                                    required
-                                />
-                            </div>
-                            <div className="usuario-form-row saga-form-row">
-                                <div className="usuario-form-group saga-form-group">
-                                    <label htmlFor="editar_username">
-                                        Usuario
-                                    </label>
-                                    <input
-                                        id="editar_username"
-                                        name="username"
-                                        type="text"
-                                        value={
-                                            usuarioEdicion.username
-                                        }
-                                        onChange={
-                                            manejarCambioEdicion
-                                        }
-                                        disabled={
-                                            guardandoEdicion
-                                        }
-                                        required
-                                    />
-                                </div>
-                                <div className="usuario-form-group saga-form-group">
-                                    <label htmlFor="editar_email">
-                                        Correo
-                                    </label>
-                                    <input
-                                        id="editar_email"
-                                        name="email"
-                                        type="email"
-                                        value={
-                                            usuarioEdicion.email
-                                        }
-                                        onChange={
-                                            manejarCambioEdicion
-                                        }
-                                        disabled={
-                                            guardandoEdicion
-                                        }
-                                    />
-                                </div>
-                            </div>
-                            <div className="usuario-form-row saga-form-row">
-                                <div className="usuario-form-group saga-form-group">
-                                    <label htmlFor="editar_rol_id">
-                                        Rol
-                                    </label>
-                                    <select
-                                        id="editar_rol_id"
-                                        name="rol_id"
-                                        value={
-                                            usuarioEdicion.rol_id
-                                        }
-                                        onChange={
-                                            manejarCambioEdicion
-                                        }
-                                        disabled={
-                                            guardandoEdicion
-                                        }
-                                        required
-                                    >
-                                        <option value="">
-                                            Selecciona un rol
-                                        </option>
-                                        {roles.map(
-                                            (rol) => (
-                                                <option
-                                                    key={rol.id}
-                                                    value={rol.id}
-                                                >
-                                                    {rol.nombre}
-                                                </option>
-                                            )
-                                        )}
-                                    </select>
-                                </div>
-                                <div className="usuario-form-group saga-form-group">
-                                    <label htmlFor="editar_estado">
-                                        Estado
-                                    </label>
-                                    <select
-                                        id="editar_estado"
-                                        name="estado"
-                                        value={
-                                            usuarioEdicion.estado
-                                        }
-                                        onChange={
-                                            manejarCambioEdicion
-                                        }
-                                        disabled={
-                                            guardandoEdicion
-                                        }
-                                    >
-                                        <option value="ACTIVO">
-                                            Activo
-                                        </option>
-                                        <option value="INACTIVO">
-                                            Inactivo
-                                        </option>
-                                        <option value="BLOQUEADO">
-                                            Bloqueado
-                                        </option>
-                                    </select>
-                                </div>
-                            </div>
-                            {errorEdicion && (
-                                <div className="usuario-form-error saga-form-error">
-                                    {errorEdicion}
-                                </div>
-                            )}
-                            <div className="usuario-modal-actions">
-                                <button
-                                    type="button"
-                                    className="btn-cancelar saga-btn saga-btn-secondary"
-                                    onClick={cerrarModalEditar}
-                                    disabled={
-                                        guardandoEdicion
-                                    }
-                                >
-                                    Cancelar
-                                </button>
-                                <button
-                                    type="submit"
-                                    className="btn-crear saga-btn saga-btn-primary"
-                                    disabled={
-                                        guardandoEdicion ||
-                                        !usuarioEdicion.nombre_mostrar.trim() ||
-                                        !usuarioEdicion.username.trim() ||
-                                        !usuarioEdicion.rol_id
-                                    }
-                                >
-                                    {guardandoEdicion
-                                        ? "Guardando..."
-                                        : "Guardar cambios"}
-                                </button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-            )}
-            {/* ==========================================
                 MODAL RESTABLECER CONTRASEÑA
             ========================================== */}
-            {modalPassword && usuarioPassword && (
-                <div
-                    className="usuario-modal-overlay saga-modal-overlay"
-                    onMouseDown={(e) => {
-                        if (
-                            e.target ===
-                            e.currentTarget
-                        ) {
-                            cerrarModalPassword();
-                        }
-                    }}
-                >
-                    <div className="usuario-modal">
-                        <div className="usuario-modal-header">
-                            <div>
-                                <h2>
-                                    Restablecer contraseña
-                                </h2>
-                                <p>
-                                    Nueva contraseña para{" "}
-                                    <strong>
-                                        {usuarioPassword.username}
-                                    </strong>.
-                                </p>
-                            </div>
-                            <button
-                                type="button"
-                                className="usuario-modal-cerrar saga-btn-close"
-                                onClick={
-                                    cerrarModalPassword
-                                }
-                                disabled={
-                                    guardandoPassword
-                                }
-                            >
-                                ×
-                            </button>
-                        </div>
-                        <form
-                            className="usuario-form"
-                            onSubmit={
-                                guardarNuevaPassword
-                            }
-                            noValidate
-                        >
-                            <div className="usuario-form-group saga-form-group">
-                                <label htmlFor="nueva_password">
-                                    Nueva contraseña
-                                </label>
-                                <div className="usuario-password">
-                                    <input
-                                        id="nueva_password"
-                                        name="password"
-                                        type={
-                                            mostrarNuevaPassword
-                                                ? "text"
-                                                : "password"
-                                        }
-                                        value={
-                                            formPassword.password
-                                        }
-                                        onChange={
-                                            manejarCambioPassword
-                                        }
-                                        disabled={
-                                            guardandoPassword
-                                        }
-                                        minLength={8}
-                                        required
-                                    />
-                                    <button
-                                        type="button"
-                                        onClick={() =>
-                                            setMostrarNuevaPassword(
-                                                !mostrarNuevaPassword
-                                            )
-                                        }
-                                    >
-                                        {mostrarNuevaPassword
-                                            ? "Ocultar"
-                                            : "Mostrar"}
-                                    </button>
-                                </div>
-                            </div>
-                            <div className="usuario-form-group saga-form-group">
-                                <label htmlFor="confirmar_password">
-                                    Confirmar contraseña
-                                </label>
-                                <div className="usuario-password">
-                                    <input
-                                        id="confirmar_password"
-                                        name="confirmarPassword"
-                                        type={
-                                            mostrarConfirmarPassword
-                                                ? "text"
-                                                : "password"
-                                        }
-                                        value={
-                                            formPassword.confirmarPassword
-                                        }
-                                        onChange={
-                                            manejarCambioPassword
-                                        }
-                                        disabled={
-                                            guardandoPassword
-                                        }
-                                        minLength={8}
-                                        required
-                                    />
-                                    <button
-                                        type="button"
-                                        onClick={() =>
-                                            setMostrarConfirmarPassword(
-                                                !mostrarConfirmarPassword
-                                            )
-                                        }
-                                    >
-                                        {mostrarConfirmarPassword
-                                            ? "Ocultar"
-                                            : "Mostrar"}
-                                    </button>
-                                </div>
-                            </div>
-                            {errorPassword && (
-                                <div className="usuario-form-error saga-form-error">
-                                    {errorPassword}
-                                </div>
-                            )}
-                            <div className="usuario-modal-actions">
-                                <button
-                                    type="button"
-                                    className="btn-cancelar saga-btn saga-btn-secondary"
-                                    onClick={
-                                        cerrarModalPassword
-                                    }
-                                    disabled={
-                                        guardandoPassword
-                                    }
-                                >
-                                    Cancelar
-                                </button>
-                                <button
-                                    type="submit"
-                                    className="btn-crear saga-btn saga-btn-primary"
-                                    disabled={
-                                        guardandoPassword ||
-                                        formPassword.password.length < 8 ||
-                                        formPassword.confirmarPassword.length < 8
-                                    }
-                                >
-                                    {guardandoPassword
-                                        ? "Restableciendo..."
-                                        : "Restablecer contraseña"}
-                                </button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-            )}
+            <ModalPasswordUsuario
+                abierto={modalPassword && Boolean(usuarioPassword)}
+                usuario={usuarioPassword}
+                guardando={guardandoPassword}
+                error={errorPassword}
+                onCerrar={cerrarModalPassword}
+                onConfirmar={guardarNuevaPassword}
+            />
             {/* ==========================================
                 MODAL ACTIVAR / DESACTIVAR
             ========================================== */}
-            {modalEstado && usuarioEstado && (
-                <div
-                    className="usuario-modal-overlay saga-modal-overlay"
-                    onMouseDown={(e) => {
-                        if (
-                            e.target ===
-                            e.currentTarget
-                        ) {
-                            cerrarModalEstado();
-                        }
-                    }}
-                >
-                    <div className="modal-estado">
-                        <div
-                            className={
-                                usuarioEstado.estado === "ACTIVO"
-                                    ? "modal-estado-icono desactivar"
-                                    : "modal-estado-icono activar"
-                            }
-                        >
-                            {usuarioEstado.estado === "ACTIVO"
-                                ? "!"
-                                : "✓"}
-                        </div>
-                        <h2>
-                            {usuarioEstado.estado === "ACTIVO"
-                                ? "Desactivar usuario"
-                                : "Activar usuario"}
-                        </h2>
-                        <p>
-                            ¿Estás seguro de que deseas{" "}
-                            {usuarioEstado.estado === "ACTIVO"
-                                ? "desactivar"
-                                : "activar"}{" "}
-                            al usuario{" "}
-                            <strong>
-                                {usuarioEstado.username}
-                            </strong>
-                            ?
-                        </p>
-                        {usuarioEstado.estado === "ACTIVO" ? (
-                            <div className="modal-estado-advertencia">
-                                El usuario no podrá iniciar
-                                sesión mientras permanezca
-                                inactivo.
-                            </div>
-                        ) : (
-                            <div className="modal-estado-informacion">
-                                El usuario podrá volver a
-                                iniciar sesión en el sistema.
-                            </div>
-                        )}
-                        {errorEstado && (
-                            <div className="modal-estado-error">
-                                {errorEstado}
-                            </div>
-                        )}
-                        <div className="modal-estado-acciones">
-                            <button
-                                type="button"
-                                className="btn-cancelar-estado saga-btn saga-btn-secondary"
-                                onClick={
-                                    cerrarModalEstado
-                                }
-                                disabled={
-                                    cambiandoEstado
-                                }
-                            >
-                                Cancelar
-                            </button>
-                            <button
-                                type="button"
-                                className={
-                                    usuarioEstado.estado === "ACTIVO"
-                                        ? "btn-desactivar"
-                                        : "btn-activar"
-                                }
-                                onClick={
-                                    cambiarEstadoUsuario
-                                }
-                                disabled={
-                                    cambiandoEstado
-                                }
-                            >
-                                {cambiandoEstado
-                                    ? "Procesando..."
-                                    : usuarioEstado.estado === "ACTIVO"
-                                        ? "Desactivar cuenta"
-                                        : "Activar cuenta"}
-                            </button>
-                        </div>
-                    </div>
-                </div>
+            <ModalEstadoUsuario
+                abierto={modalEstado && Boolean(usuarioEstado)}
+                usuario={usuarioEstado}
+                cambiando={cambiandoEstado}
+                error={errorEstado}
+                onCerrar={cerrarModalEstado}
+                onConfirmar={cambiarEstadoUsuario}
+            />
+
+            {/* ==========================================
+                MODAL HISTORIAL GENERAL
+            ========================================== */}
+            {modalHistorialAbierto && usuarioParaHistorial && (
+                <HistorialUsuario
+                    usuario={usuarioParaHistorial}
+                    onCerrar={cerrarHistorialGeneral}
+                />
             )}
-
-{/* ==========================================
-    MODAL HISTORIAL GENERAL
-========================================== */}
-
-{modalHistorialAbierto && usuarioParaHistorial && (
-    <HistorialUsuario
-        usuario={usuarioParaHistorial}
-        onCerrar={cerrarHistorialGeneral}
-    />
-)}
 
             {/* ==========================================
                 MODAL ACCESOS ESPECIALES
@@ -2806,60 +1991,60 @@ const cerrarHistorialGeneral = () => {
                                             )}
                                         </select>
                                     </div>
-                                     <div className="usuario-form-group saga-form-group">
-                                         <label htmlFor="tipo_acceso">Tipo de acceso</label>
-                                         <select id="tipo_acceso" name="tipo"
-                                             value={formularioAcceso.tipo}
-                                             onChange={manejarCambioAcceso} disabled={guardandoAcceso}>
-                                             <option value="TEMPORAL">Temporal</option>
-                                             <option value="PERMANENTE">Permanente</option>
-                                         </select>
-                                     </div>
-                                     {formularioAcceso.tipo === "TEMPORAL" && (
-                                         <div className="usuario-form-group saga-form-group">
-                                             <label>¿Durante cuánto tiempo tendrá acceso?</label>
-                                             <div className="saga-duracion-grupo">
-                                                 <div className="saga-duracion-opciones">
-                                                     {[
-                                                         { valor: "2", unidad: "minutos", texto: "2 min" },
-                                                         { valor: "15", unidad: "minutos", texto: "15 min" },
-                                                         { valor: "30", unidad: "minutos", texto: "30 min" },
-                                                         { valor: "1", unidad: "horas", texto: "1 hora" }
-                                                     ].map(opcion => (
-                                                         <button key={opcion.texto} type="button"
-                                                             className={`saga-duracion-chip ${!fechaExacta && duracionAcceso === opcion.valor && unidadAcceso === opcion.unidad ? "seleccionado" : ""}`}
-                                                             aria-pressed={!fechaExacta && duracionAcceso === opcion.valor && unidadAcceso === opcion.unidad}
-                                                             disabled={guardandoAcceso}
-                                                             onClick={() => { setFechaExacta(false); setDuracionAcceso(opcion.valor); setUnidadAcceso(opcion.unidad); }}>
-                                                             {opcion.texto}
-                                                         </button>
-                                                     ))}
-                                                 </div>
-                                                 <div className="saga-duracion-personalizada">
-                                                     <input type="number" min="1" max="365" step="1"
-                                                         aria-label="Cantidad de duración" value={duracionAcceso}
-                                                         disabled={guardandoAcceso || fechaExacta}
-                                                         onChange={e => setDuracionAcceso(e.target.value)} />
-                                                     <select aria-label="Unidad de duración" value={unidadAcceso}
-                                                         disabled={guardandoAcceso || fechaExacta}
-                                                         onChange={e => setUnidadAcceso(e.target.value)}>
-                                                         <option value="minutos">Minutos</option>
-                                                         <option value="horas">Horas</option>
-                                                         <option value="dias">Días</option>
-                                                     </select>
-                                                 </div>
-                                                 <p className="saga-duracion-resumen">
-                                                     {fechaExacta ? "Se usará la fecha exacta indicada abajo." :
-                                                         duracionValida ? `Se activará ahora y vencerá en ${duracionAcceso} ${unidadAcceso}.` :
-                                                         "Indica una duración válida (1 a 365)."}
-                                                 </p>
-                                                 <button type="button" className="saga-duracion-avanzada"
-                                                     onClick={() => setFechaExacta(actual => !actual)}>
-                                                     {fechaExacta ? "Ocultar fecha exacta" : "Elegir fecha exacta (opcional)"}
-                                                 </button>
-                                                 {fechaExacta && (
-                                                     <div className="usuario-form-group saga-form-group">
-                                                         <label htmlFor="fecha_fin_acceso">Fecha y hora de finalización</label>
+                                    <div className="usuario-form-group saga-form-group">
+                                        <label htmlFor="tipo_acceso">Tipo de acceso</label>
+                                        <select id="tipo_acceso" name="tipo"
+                                            value={formularioAcceso.tipo}
+                                            onChange={manejarCambioAcceso} disabled={guardandoAcceso}>
+                                            <option value="TEMPORAL">Temporal</option>
+                                            <option value="PERMANENTE">Permanente</option>
+                                        </select>
+                                    </div>
+                                    {formularioAcceso.tipo === "TEMPORAL" && (
+                                        <div className="usuario-form-group saga-form-group">
+                                            <label>¿Durante cuánto tiempo tendrá acceso?</label>
+                                            <div className="saga-duracion-grupo">
+                                                <div className="saga-duracion-opciones">
+                                                    {[
+                                                        { valor: "2", unidad: "minutos", texto: "2 min" },
+                                                        { valor: "15", unidad: "minutos", texto: "15 min" },
+                                                        { valor: "30", unidad: "minutos", texto: "30 min" },
+                                                        { valor: "1", unidad: "horas", texto: "1 hora" }
+                                                    ].map(opcion => (
+                                                        <button key={opcion.texto} type="button"
+                                                            className={`saga-duracion-chip ${!fechaExacta && duracionAcceso === opcion.valor && unidadAcceso === opcion.unidad ? "seleccionado" : ""}`}
+                                                            aria-pressed={!fechaExacta && duracionAcceso === opcion.valor && unidadAcceso === opcion.unidad}
+                                                            disabled={guardandoAcceso}
+                                                            onClick={() => { setFechaExacta(false); setDuracionAcceso(opcion.valor); setUnidadAcceso(opcion.unidad); }}>
+                                                            {opcion.texto}
+                                                        </button>
+                                                    ))}
+                                                </div>
+                                                <div className="saga-duracion-personalizada">
+                                                    <input type="number" min="1" max="365" step="1"
+                                                        aria-label="Cantidad de duración" value={duracionAcceso}
+                                                        disabled={guardandoAcceso || fechaExacta}
+                                                        onChange={e => setDuracionAcceso(e.target.value)} />
+                                                    <select aria-label="Unidad de duración" value={unidadAcceso}
+                                                        disabled={guardandoAcceso || fechaExacta}
+                                                        onChange={e => setUnidadAcceso(e.target.value)}>
+                                                        <option value="minutos">Minutos</option>
+                                                        <option value="horas">Horas</option>
+                                                        <option value="dias">Días</option>
+                                                    </select>
+                                                </div>
+                                                <p className="saga-duracion-resumen">
+                                                    {fechaExacta ? "Se usará la fecha exacta indicada abajo." :
+                                                        duracionValida ? `Se activará ahora y vencerá en ${duracionAcceso} ${unidadAcceso}.` :
+                                                        "Indica una duración válida (1 a 365)."}
+                                                </p>
+                                                <button type="button" className="saga-duracion-avanzada"
+                                                    onClick={() => setFechaExacta(actual => !actual)}>
+                                                    {fechaExacta ? "Ocultar fecha exacta" : "Elegir fecha exacta (opcional)"}
+                                                </button>
+                                                {fechaExacta && (
+                                                    <div className="usuario-form-group saga-form-group">
+                                                        <label htmlFor="fecha_fin_acceso">Fecha y hora de finalización</label>
                                                         <div className="saga-fecha-exacta-grid">
                                                             <div className="saga-fecha-campo">
                                                                 <label htmlFor="fecha_fin_dia">Día</label>
@@ -2906,12 +2091,12 @@ const cerrarHistorialGeneral = () => {
                                                             </div>
                                                         </div>
                                                         <small>Horario de 12 horas. Selecciona a. m. o p. m.</small>
-                                                     </div>
-                                                 )}
-                                             </div>
-                                         </div>
-                                     )}
-                                     <div className="usuario-form-group saga-form-group">
+                                                    </div>
+                                                )}
+                                            </div>
+                                        </div>
+                                    )}
+                                    <div className="usuario-form-group saga-form-group">
                                         <label htmlFor="motivo_acceso">
                                             Motivo
                                         </label>
