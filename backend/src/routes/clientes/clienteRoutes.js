@@ -41,6 +41,8 @@ const validarIdParam = (nombreParam = "id") => (req, res, next) => {
   return next();
 };
 
+
+
 // Catálogos (siempre antes de /:id)
 router.get(
   "/catalogos/servicios",
