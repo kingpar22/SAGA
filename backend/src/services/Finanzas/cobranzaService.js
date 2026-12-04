@@ -16,6 +16,32 @@ function generarFolioPago(pagoId) {
   return `PAG-${fecha}-${String(pagoId).padStart(6, "0")}`;
 }
 
+const SUBQUERY_TELEFONO = `(
+  SELECT cc.valor
+  FROM contactos_cliente cc
+  WHERE cc.cliente_id = c.id
+    AND cc.activo = 1
+    AND UPPER(cc.tipo) NOT LIKE '%WHATSAPP%'
+    AND (
+      UPPER(cc.tipo) LIKE '%TEL%'
+      OR UPPER(cc.tipo) LIKE '%CEL%'
+      OR UPPER(cc.tipo) LIKE '%MOVIL%'
+      OR UPPER(cc.tipo) LIKE '%CONTACTO%'
+    )
+  ORDER BY cc.es_principal DESC, cc.id ASC
+  LIMIT 1
+) AS telefono`;
+
+const SUBQUERY_WHATSAPP = `(
+  SELECT cc.valor
+  FROM contactos_cliente cc
+  WHERE cc.cliente_id = c.id
+    AND cc.activo = 1
+    AND UPPER(cc.tipo) LIKE '%WHATSAPP%'
+  ORDER BY cc.es_principal DESC, cc.id ASC
+  LIMIT 1
+) AS whatsapp`;
+
 async function obtenerContextoCobranza(usuarioId) {
   const [metodos] = await pool.query(
     `SELECT id, codigo, nombre, requiere_referencia
@@ -48,6 +74,34 @@ async function obtenerContextoCobranza(usuarioId) {
     [usuarioId]
   );
 
+  let planesCatalogo = [];
+  try {
+    const [pInt] = await pool.query(
+      `SELECT CONCAT(TRIM(nombre), ' ($', FORMAT(precio, 2), ')') AS etiqueta
+       FROM planes_internet
+       WHERE activo = 1
+         AND (vigente_desde IS NULL OR vigente_desde <= CURDATE())
+         AND (vigente_hasta IS NULL OR vigente_hasta >= CURDATE())
+       ORDER BY precio ASC, nombre ASC`
+    );
+    planesCatalogo.push(...pInt.map((r) => r.etiqueta).filter(Boolean));
+  } catch {
+    // Sin planes_internet activos
+  }
+
+  try {
+    const [pTv] = await pool.query(
+      `SELECT CONCAT(TRIM(nombre), ' ($', FORMAT(precio, 2), ')') AS etiqueta
+       FROM paquetes_tv
+       WHERE activo = 1
+       ORDER BY precio ASC, nombre ASC`
+    );
+    planesCatalogo.push(...pTv.map((r) => r.etiqueta).filter(Boolean));
+  } catch {
+    // Sin paquetes_tv activos
+  }
+  planesCatalogo = [...new Set(planesCatalogo)];
+
   let clientesFiltro = [];
   try {
     const [rows] = await pool.query(
@@ -60,39 +114,84 @@ async function obtenerContextoCobranza(usuarioId) {
            c.nombre_comercial,
            CONCAT('Cliente #', c.id)
          ) AS nombre_completo,
+         ${SUBQUERY_TELEFONO},
+         ${SUBQUERY_WHATSAPP},
          COALESCE(
            MIN(NULLIF(TRIM(z.nombre), '')),
            MIN(NULLIF(TRIM(us.colonia), '')),
            MIN(NULLIF(TRIM(dc.colonia), '')),
-           'Sin zona'
+           ''
          ) AS zona_nombre,
          COALESCE(
            MIN(NULLIF(TRIM(us.colonia), '')),
            MIN(NULLIF(TRIM(dc.colonia), '')),
            ''
          ) AS colonia,
-         COALESCE(GROUP_CONCAT(DISTINCT NULLIF(TRIM(s.nombre_servicio), '') SEPARATOR ' '), '') AS planes_nombres,
          COALESCE(
-           MAX(
-             COALESCE(
-               NULLIF(s.precio_personalizado, 0),
-               pi.precio,
-               pf.precio,
-               (
-                 SELECT COALESCE(NULLIF(h.precio_nuevo, 0), pi2.precio, pf2.precio, 0)
-                 FROM historial_planes_servicio h
-                 LEFT JOIN planes_internet pi2 ON pi2.id = h.plan_nuevo_id
-                 LEFT JOIN planes_fichas pf2 ON pf2.id = h.plan_nuevo_id
-                 WHERE h.servicio_id = s.id
-                 ORDER BY h.changed_at DESC, h.id DESC
-                 LIMIT 1
-               ),
-               0
-             )
+           GROUP_CONCAT(
+             DISTINCT CASE
+               WHEN UPPER(COALESCE(es.codigo, 'ACTIVO')) NOT IN ('BAJA', 'CANCELADO')
+               THEN NULLIF(
+                 TRIM(
+                   CONCAT_WS(
+                     ' ',
+                     COALESCE(ts.codigo, ''),
+                     COALESCE(ts.nombre, ''),
+                     CASE WHEN si.servicio_id IS NOT NULL THEN 'INTERNET' ELSE '' END,
+                     CASE WHEN stv.servicio_id IS NOT NULL THEN 'TELEVISION' ELSE '' END
+                   )
+                 ),
+                 ''
+               )
+             END
+             SEPARATOR '|'
            ),
-           0
-         ) AS costo_mensual,
+           ''
+         ) AS tipos_servicio,
+         COALESCE(
+           GROUP_CONCAT(
+             DISTINCT CASE
+               WHEN UPPER(COALESCE(es.codigo, 'ACTIVO')) NOT IN ('BAJA', 'CANCELADO')
+                 AND COALESCE(pi.nombre, ptv.nombre) IS NOT NULL
+                 AND TRIM(COALESCE(pi.nombre, ptv.nombre)) <> ''
+               THEN CONCAT(
+                 TRIM(COALESCE(pi.nombre, ptv.nombre)),
+                 ' ($',
+                 FORMAT(COALESCE(NULLIF(s.precio_personalizado, 0), pi.precio, ptv.precio, 0), 2),
+                 ')'
+               )
+             END
+             SEPARATOR '|'
+           ),
+           ''
+         ) AS paquetes_activos,
+         COALESCE((
+           SELECT SUM(
+             COALESCE(NULLIF(s2.precio_personalizado, 0), pi2.precio, ptv2.precio, 0)
+           )
+           FROM servicios s2
+           LEFT JOIN estados_servicio es2 ON es2.id = s2.estado_servicio_id
+           LEFT JOIN servicios_internet si2 ON si2.servicio_id = s2.id
+           LEFT JOIN planes_internet pi2 ON pi2.id = si2.plan_internet_id
+           LEFT JOIN servicios_tv stv2 ON stv2.servicio_id = s2.id
+           LEFT JOIN paquetes_tv ptv2 ON ptv2.id = stv2.paquete_tv_id
+           WHERE s2.cliente_id = c.id
+             AND UPPER(COALESCE(es2.codigo, 'ACTIVO')) NOT IN ('BAJA', 'CANCELADO')
+         ), 0) AS costo_mensual,
          COUNT(DISTINCT s.id) AS total_servicios,
+         COUNT(
+           DISTINCT CASE
+             WHEN UPPER(COALESCE(es.codigo, 'ACTIVO')) NOT IN ('BAJA', 'CANCELADO')
+             THEN s.id
+           END
+         ) AS servicios_activos,
+         COALESCE((
+           SELECT MAX(1)
+           FROM promesas_pago pp
+           INNER JOIN servicios s3 ON s3.id = pp.servicio_id
+           WHERE s3.cliente_id = c.id
+             AND pp.estado IN ('PENDIENTE', 'VIGENTE')
+         ), 0) AS tiene_promesa_activa,
          COALESCE((
            SELECT SUM(ca.saldo_pendiente)
            FROM cargos ca
@@ -102,8 +201,12 @@ async function obtenerContextoCobranza(usuarioId) {
          ), 0) AS saldo_pendiente
        FROM clientes c
        LEFT JOIN servicios s ON s.cliente_id = c.id
-       LEFT JOIN planes_internet pi ON pi.id = s.plan_internet_id
-       LEFT JOIN planes_fichas pf ON pf.id = s.plan_ficha_id
+       LEFT JOIN estados_servicio es ON es.id = s.estado_servicio_id
+       LEFT JOIN tipos_servicio ts ON ts.id = s.tipo_servicio_id
+       LEFT JOIN servicios_internet si ON si.servicio_id = s.id
+       LEFT JOIN planes_internet pi ON pi.id = si.plan_internet_id
+       LEFT JOIN servicios_tv stv ON stv.servicio_id = s.id
+       LEFT JOIN paquetes_tv ptv ON ptv.id = stv.paquete_tv_id
        LEFT JOIN zonas z ON z.id = s.zona_id
        LEFT JOIN ubicaciones_servicio us ON us.servicio_id = s.id AND us.es_actual = 1
        LEFT JOIN direcciones_cliente dc ON dc.cliente_id = c.id AND dc.activo = 1
@@ -113,7 +216,7 @@ async function obtenerContextoCobranza(usuarioId) {
     clientesFiltro = rows;
   } catch {
     try {
-      const [rowsHist] = await pool.query(
+      const [rowsInternet] = await pool.query(
         `SELECT
            c.id,
            c.folio,
@@ -123,37 +226,73 @@ async function obtenerContextoCobranza(usuarioId) {
              c.nombre_comercial,
              CONCAT('Cliente #', c.id)
            ) AS nombre_completo,
+           ${SUBQUERY_TELEFONO},
+           ${SUBQUERY_WHATSAPP},
            COALESCE(
              MIN(NULLIF(TRIM(z.nombre), '')),
              MIN(NULLIF(TRIM(us.colonia), '')),
              MIN(NULLIF(TRIM(dc.colonia), '')),
-             'Sin zona'
+             ''
            ) AS zona_nombre,
            COALESCE(
              MIN(NULLIF(TRIM(us.colonia), '')),
              MIN(NULLIF(TRIM(dc.colonia), '')),
              ''
            ) AS colonia,
-           COALESCE(GROUP_CONCAT(DISTINCT NULLIF(TRIM(s.nombre_servicio), '') SEPARATOR ' '), '') AS planes_nombres,
            COALESCE(
-             MAX(
-               COALESCE(
-                 NULLIF(s.precio_personalizado, 0),
-                 (
-                   SELECT COALESCE(NULLIF(h.precio_nuevo, 0), pi.precio, pf.precio, 0)
-                   FROM historial_planes_servicio h
-                   LEFT JOIN planes_internet pi ON pi.id = h.plan_nuevo_id
-                   LEFT JOIN planes_fichas pf ON pf.id = h.plan_nuevo_id
-                   WHERE h.servicio_id = s.id
-                   ORDER BY h.changed_at DESC, h.id DESC
-                   LIMIT 1
-                 ),
-                 0
-               )
+             GROUP_CONCAT(
+               DISTINCT CASE
+                 WHEN UPPER(COALESCE(es.codigo, 'ACTIVO')) NOT IN ('BAJA', 'CANCELADO')
+                 THEN NULLIF(
+                   TRIM(
+                     CONCAT_WS(
+                       ' ',
+                       COALESCE(ts.codigo, ''),
+                       COALESCE(ts.nombre, ''),
+                       CASE WHEN si.servicio_id IS NOT NULL THEN 'INTERNET' ELSE '' END
+                     )
+                   ),
+                   ''
+                 )
+               END
+               SEPARATOR '|'
              ),
-             0
-           ) AS costo_mensual,
+             ''
+           ) AS tipos_servicio,
+           COALESCE(
+             GROUP_CONCAT(
+               DISTINCT CASE
+                 WHEN UPPER(COALESCE(es.codigo, 'ACTIVO')) NOT IN ('BAJA', 'CANCELADO')
+                   AND pi.nombre IS NOT NULL
+                   AND TRIM(pi.nombre) <> ''
+                 THEN CONCAT(
+                   TRIM(pi.nombre),
+                   ' ($',
+                   FORMAT(COALESCE(NULLIF(s.precio_personalizado, 0), pi.precio, 0), 2),
+                   ')'
+                 )
+               END
+               SEPARATOR '|'
+             ),
+             ''
+           ) AS paquetes_activos,
+           COALESCE((
+             SELECT SUM(COALESCE(NULLIF(s2.precio_personalizado, 0), pi2.precio, 0))
+             FROM servicios s2
+             LEFT JOIN estados_servicio es2 ON es2.id = s2.estado_servicio_id
+             LEFT JOIN servicios_internet si2 ON si2.servicio_id = s2.id
+             LEFT JOIN planes_internet pi2 ON pi2.id = si2.plan_internet_id
+             WHERE s2.cliente_id = c.id
+               AND UPPER(COALESCE(es2.codigo, 'ACTIVO')) NOT IN ('BAJA', 'CANCELADO')
+           ), 0) AS costo_mensual,
            COUNT(DISTINCT s.id) AS total_servicios,
+           COUNT(
+             DISTINCT CASE
+               WHEN UPPER(COALESCE(es.codigo, 'ACTIVO')) NOT IN ('BAJA', 'CANCELADO')
+               THEN s.id
+             END
+           ) AS servicios_activos,
+           0 AS tiene_promesa_activa,
            COALESCE((
              SELECT SUM(ca.saldo_pendiente)
              FROM cargos ca
@@ -163,13 +302,17 @@ async function obtenerContextoCobranza(usuarioId) {
            ), 0) AS saldo_pendiente
          FROM clientes c
          LEFT JOIN servicios s ON s.cliente_id = c.id
+         LEFT JOIN estados_servicio es ON es.id = s.estado_servicio_id
+         LEFT JOIN tipos_servicio ts ON ts.id = s.tipo_servicio_id
+         LEFT JOIN servicios_internet si ON si.servicio_id = s.id
+         LEFT JOIN planes_internet pi ON pi.id = si.plan_internet_id
          LEFT JOIN zonas z ON z.id = s.zona_id
          LEFT JOIN ubicaciones_servicio us ON us.servicio_id = s.id AND us.es_actual = 1
          LEFT JOIN direcciones_cliente dc ON dc.cliente_id = c.id AND dc.activo = 1
          GROUP BY c.id, c.folio, c.estado, c.nombres, c.apellido_paterno, c.apellido_materno, c.nombre_comercial
          ORDER BY c.id DESC`
       );
-      clientesFiltro = rowsHist;
+      clientesFiltro = rowsInternet;
     } catch {
       const [fallbackRows] = await pool.query(
         `SELECT
@@ -181,11 +324,16 @@ async function obtenerContextoCobranza(usuarioId) {
              c.nombre_comercial,
              CONCAT('Cliente #', c.id)
            ) AS nombre_completo,
-           'Sin zona' AS zona_nombre,
+           ${SUBQUERY_TELEFONO},
+           ${SUBQUERY_WHATSAPP},
+           '' AS zona_nombre,
            '' AS colonia,
-           '' AS planes_nombres,
+           '' AS tipos_servicio,
+           '' AS paquetes_activos,
            0 AS costo_mensual,
            COUNT(s.id) AS total_servicios,
+           COUNT(s.id) AS servicios_activos,
+           0 AS tiene_promesa_activa,
            0 AS saldo_pendiente
          FROM clientes c
          LEFT JOIN servicios s ON s.cliente_id = c.id
@@ -200,6 +348,7 @@ async function obtenerContextoCobranza(usuarioId) {
     metodos_pago: metodos,
     conceptos_cobro: conceptos,
     sesion_caja_abierta: sesiones[0] || null,
+    planes_catalogo: planesCatalogo,
     clientes_filtro: clientesFiltro,
   };
 }
@@ -214,7 +363,9 @@ async function obtenerEstadoCuentaCliente(clienteId) {
          c.nombre_comercial,
          CONCAT('Cliente #', c.id)
        ) AS nombre_razon_social,
-       c.estado
+       c.estado,
+       ${SUBQUERY_TELEFONO},
+       ${SUBQUERY_WHATSAPP}
      FROM clientes c
      WHERE c.id = ?`,
     [clienteId]
@@ -224,21 +375,51 @@ async function obtenerEstadoCuentaCliente(clienteId) {
     throw errorHttp(404, "Cliente no encontrado");
   }
 
-  const [servicios] = await pool.query(
-    `SELECT
-       s.id,
-       s.folio AS codigo_servicio,
-       s.nombre_servicio AS plan_nombre,
-       s.dia_corte,
-       s.dias_gracia,
-       es.codigo AS estado_codigo,
-       es.nombre AS estado_nombre
-     FROM servicios s
-     INNER JOIN estados_servicio es ON es.id = s.estado_servicio_id
-     WHERE s.cliente_id = ?
-     ORDER BY s.id ASC`,
-    [clienteId]
-  );
+  let servicios = [];
+  try {
+    const [rowsServ] = await pool.query(
+      `SELECT
+         s.id,
+         s.folio AS codigo_servicio,
+         COALESCE(pi.nombre, ptv.nombre, s.nombre_servicio) AS plan_nombre,
+         COALESCE(NULLIF(s.precio_personalizado, 0), pi.precio, ptv.precio, 0) AS precio_plan,
+         COALESCE(ts.nombre, ts.codigo, 'Servicio') AS tipo_servicio_nombre,
+         s.dia_corte,
+         s.dias_gracia,
+         es.codigo AS estado_codigo,
+         es.nombre AS estado_nombre
+       FROM servicios s
+       INNER JOIN estados_servicio es ON es.id = s.estado_servicio_id
+       LEFT JOIN tipos_servicio ts ON ts.id = s.tipo_servicio_id
+       LEFT JOIN servicios_internet si ON si.servicio_id = s.id
+       LEFT JOIN planes_internet pi ON pi.id = si.plan_internet_id
+       LEFT JOIN servicios_tv stv ON stv.servicio_id = s.id
+       LEFT JOIN paquetes_tv ptv ON ptv.id = stv.paquete_tv_id
+       WHERE s.cliente_id = ?
+       ORDER BY s.id ASC`,
+      [clienteId]
+    );
+    servicios = rowsServ;
+  } catch {
+    const [rowsBasic] = await pool.query(
+      `SELECT
+         s.id,
+         s.folio AS codigo_servicio,
+         s.nombre_servicio AS plan_nombre,
+         COALESCE(s.precio_personalizado, 0) AS precio_plan,
+         'Servicio' AS tipo_servicio_nombre,
+         s.dia_corte,
+         s.dias_gracia,
+         es.codigo AS estado_codigo,
+         es.nombre AS estado_nombre
+       FROM servicios s
+       INNER JOIN estados_servicio es ON es.id = s.estado_servicio_id
+       WHERE s.cliente_id = ?
+       ORDER BY s.id ASC`,
+      [clienteId]
+    );
+    servicios = rowsBasic;
+  }
 
   const [cargos] = await pool.query(
     `SELECT

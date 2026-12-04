@@ -3,12 +3,14 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { apiRequest } from "../../servicios/apiClient.js";
 import { usePermisos } from "../../hooks/usePermisos.js";
 import { usePaginacion } from "../../hooks/usePaginacion.js";
-import { useFiltrosCobranza } from "../../hooks/useFiltrosCobranza.js";
+import {
+  extraerPaquetesActivosCliente,
+  extraerTelefonoCliente,
+  extraerUbicacionRealCliente,
+  useFiltrosCobranza,
+} from "../../hooks/useFiltrosCobranza.js";
 import ModalCobro from "../../componentes/Finanzas/ModalCobro.jsx";
 import ModalPromesa from "../../componentes/Finanzas/ModalPromesa.jsx";
-import SagaAlert from "../../componentes/UI/SagaAlert.jsx";
-import SagaPagination from "../../componentes/UI/SagaPagination.jsx";
-import SagaConfirmModal from "../../componentes/UI/SagaConfirmModal.jsx";
 import {
   badgeEstadoCargo,
   badgeEstadoPromesa,
@@ -50,6 +52,7 @@ export default function Finanzas() {
   const [clienteSeleccionado, setClienteSeleccionado] = useState(null);
   const [estadoCuenta, setEstadoCuenta] = useState(null);
   const [cargandoCuenta, setCargandoCuenta] = useState(false);
+  const [mostrarListaClientes, setMostrarListaClientes] = useState(true);
 
   // Filtros en pestañas secundarias
   const [filtroEstadoCargo, setFiltroEstadoCargo] = useState("EXIGIBLES");
@@ -159,36 +162,44 @@ export default function Finanzas() {
 
   const opcionesFiltro = useMemo(() => {
     const lugaresMap = new Map();
-    const costosMap = new Map();
+    const paquetesMap = new Map();
 
     for (const c of contexto.clientes_filtro) {
-      const lugar = c.colonia || c.zona_nombre || c.localidad || c.ciudad;
+      const lugar = extraerUbicacionRealCliente(c);
       if (lugar) {
-        const key = String(lugar).trim();
-        lugaresMap.set(key, (lugaresMap.get(key) || 0) + 1);
+        lugaresMap.set(lugar, (lugaresMap.get(lugar) || 0) + 1);
       }
-      const costo = Number(c.costo_mensual || 0);
-      if (costo > 0) {
-        const key = costo.toFixed(2);
-        costosMap.set(key, (costosMap.get(key) || 0) + 1);
+
+      for (const paq of extraerPaquetesActivosCliente(c)) {
+        paquetesMap.set(paq, (paquetesMap.get(paq) || 0) + 1);
       }
     }
 
     return {
       lugares: Array.from(lugaresMap.entries()).sort((a, b) => b[1] - a[1]),
-      costos: Array.from(costosMap.entries()).sort(
-        (a, b) => Number(a[0]) - Number(b[0])
-      ),
+      paquetes: Array.from(paquetesMap.entries()).sort((a, b) => b[1] - a[1]),
     };
   }, [contexto.clientes_filtro]);
 
   const paginacionClientes = usePaginacion(
     filtrosCobranza.clientesFiltrados,
-    CLIENTES_POR_PAGINA
+    CLIENTES_POR_PAGINA,
+    [
+      filtrosCobranza.busquedaCliente,
+      filtrosCobranza.lugaresSeleccionados,
+      filtrosCobranza.estadosSeleccionados,
+      filtrosCobranza.tiposServicioSeleccionados,
+      filtrosCobranza.paquetesSeleccionados,
+      filtrosCobranza.soloConAdeudo,
+      filtrosCobranza.soloMultiplesServicios,
+      filtrosCobranza.soloConPromesa,
+      filtrosCobranza.soloConTelefono,
+    ]
   );
 
   const seleccionarCliente = async (cli) => {
     setClienteSeleccionado(cli);
+    setMostrarListaClientes(false);
     await cargarEstadoCuenta(cli.id);
   };
 
@@ -201,6 +212,16 @@ export default function Finanzas() {
       ["PENDIENTE", "PARCIAL", "VENCIDO"].includes(c.estado)
     );
   }, [estadoCuenta]);
+
+  const saldoExigibleCliente = Number(
+    estadoCuenta?.resumen?.saldo_total_exigible ??
+      estadoCuenta?.resumen?.saldo_total ??
+      0
+  );
+
+  const telefonoClienteActivo = extraerTelefonoCliente(
+    estadoCuenta?.cliente || clienteSeleccionado
+  );
 
   const cargosFiltrados = useMemo(() => {
     const lista = estadoCuenta?.cargos || [];
@@ -390,7 +411,7 @@ export default function Finanzas() {
         body: JSON.stringify({
           cliente_id: clienteSeleccionado.id,
           aplicaciones,
-          detalles_pago: detallesPago.map((d) => ({
+          detalles: detallesPago.map((d) => ({
             metodo_pago_id: Number(d.metodo_pago_id),
             monto: Number(d.monto),
             referencia: d.referencia?.trim() || null,
@@ -402,7 +423,9 @@ export default function Finanzas() {
       setModalCobroAbierto(false);
       setMensajeGlobal({
         tipo: "success",
-        texto: res.mensaje || `Cobro registrado correctamente (${res.folio || "OK"})`,
+        texto:
+          res.mensaje ||
+          `Cobro registrado correctamente (${res.recibo?.folio || res.folio || "OK"})`,
       });
       await cargarEstadoCuenta(clienteSeleccionado.id);
       await cargarDatosBase();
@@ -483,8 +506,10 @@ export default function Finanzas() {
       const res = await apiRequest(`/promesas-pago/${promesaId}/${accion}`, {
         method: "PATCH",
         body: JSON.stringify({
-          motivo_rechazo: accion === "rechazar" ? "Rechazada desde panel financiero" : undefined,
-          motivo_cancelacion: accion === "cancelar" ? "Cancelada desde panel financiero" : undefined,
+          motivo_rechazo:
+            accion === "rechazar" ? "Rechazada desde panel financiero" : undefined,
+          motivo_cancelacion:
+            accion === "cancelar" ? "Cancelada desde panel financiero" : undefined,
         }),
       });
       setMensajeGlobal({
@@ -619,6 +644,7 @@ export default function Finanzas() {
   };
 
   const toggleEnArray = (lista, setter, valor) => {
+    setMostrarListaClientes(true);
     setter(
       lista.includes(valor)
         ? lista.filter((v) => v !== valor)
@@ -631,15 +657,33 @@ export default function Finanzas() {
   // =========================================================
   return (
     <div className="finanzas-wrap">
-      <SagaAlert
-        tipo={mensajeGlobal?.tipo}
-        mensaje={mensajeGlobal?.texto}
-        onClose={() => setMensajeGlobal(null)}
-      />
+      {mensajeGlobal?.texto && (
+        <div
+          className={
+            mensajeGlobal.tipo === "error"
+              ? "saga-form-error"
+              : "saga-form-success"
+          }
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+          }}
+        >
+          <span>{mensajeGlobal.texto}</span>
+          <button
+            type="button"
+            className="saga-btn-close"
+            onClick={() => setMensajeGlobal(null)}
+          >
+            ×
+          </button>
+        </div>
+      )}
 
       {/* Navegación superior */}
-      <div className="finanzas-tabs" style={{ justifyContent: "space-between" }}>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+      <div className="finanzas-tabs">
+        <div className="finanzas-tabs-izq">
           <button
             type="button"
             className={`finanzas-tab ${tabActiva === "cobranza" ? "active" : ""}`}
@@ -682,32 +726,51 @@ export default function Finanzas() {
           <div className="saga-card finanzas-buscador-box">
             <div className="finanzas-seccion-header">
               <h3 className="finanzas-seccion-titulo">
-                Buscador de Clientes ({contexto.clientes_filtro.length} registrados)
+                Buscador de Clientes ({filtrosCobranza.clientesFiltrados.length} de{" "}
+                {contexto.clientes_filtro.length})
               </h3>
-              {filtrosCobranza.hayFiltrosActivos && (
-                <button
-                  type="button"
-                  className="saga-btn saga-btn-secondary"
-                  style={{ minHeight: 30, padding: "2px 10px" }}
-                  onClick={filtrosCobranza.limpiarTodosLosFiltros}
-                >
-                  Limpiar filtros
-                </button>
-              )}
+              <div className="finanzas-acciones-grupo">
+                {clienteSeleccionado && (
+                  <button
+                    type="button"
+                    className="saga-btn saga-btn-secondary finanzas-btn-sm"
+                    onClick={() => setMostrarListaClientes((v) => !v)}
+                  >
+                    {mostrarListaClientes ? "Ocultar lista" : "Mostrar lista"}
+                  </button>
+                )}
+                {filtrosCobranza.hayFiltrosActivos && (
+                  <button
+                    type="button"
+                    className="saga-btn saga-btn-secondary finanzas-btn-sm"
+                    onClick={() => {
+                      filtrosCobranza.limpiarTodosLosFiltros();
+                      setMostrarListaClientes(true);
+                    }}
+                  >
+                    Limpiar filtros
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className="saga-search">
               <i className="fas fa-search saga-text-muted" />
               <input
                 type="text"
-                placeholder="Buscar por nombre, folio (CLI-...), colonia, tarifa o saldo..."
+                placeholder="Buscar por nombre, teléfono, folio (CLI-...), plan activo, colonia o saldo..."
                 value={filtrosCobranza.busquedaCliente}
-                onChange={(e) => filtrosCobranza.setBusquedaCliente(e.target.value)}
+                onFocus={() => setMostrarListaClientes(true)}
+                onChange={(e) => {
+                  setMostrarListaClientes(true);
+                  filtrosCobranza.setBusquedaCliente(e.target.value);
+                }}
               />
             </div>
 
             {/* Panel multi-filtro de checkboxes */}
             <div className="finanzas-filtros-grid">
+              {/* Columna 1: Estado y Condición */}
               <div className="finanzas-filtros-col">
                 <div className="finanzas-filtros-titulo">Estado y Condición</div>
                 <div className="finanzas-filtro-lista">
@@ -734,9 +797,10 @@ export default function Finanzas() {
                       <input
                         type="checkbox"
                         checked={filtrosCobranza.soloConAdeudo}
-                        onChange={(e) =>
-                          filtrosCobranza.setSoloConAdeudo(e.target.checked)
-                        }
+                        onChange={(e) => {
+                          setMostrarListaClientes(true);
+                          filtrosCobranza.setSoloConAdeudo(e.target.checked);
+                        }}
                       />
                       <span>Con saldo pendiente</span>
                     </span>
@@ -745,10 +809,37 @@ export default function Finanzas() {
                     <span className="finanzas-filtro-izq">
                       <input
                         type="checkbox"
+                        checked={filtrosCobranza.soloConTelefono}
+                        onChange={(e) => {
+                          setMostrarListaClientes(true);
+                          filtrosCobranza.setSoloConTelefono(e.target.checked);
+                        }}
+                      />
+                      <span>Con teléfono / WhatsApp</span>
+                    </span>
+                  </label>
+                  <label className="finanzas-filtro-opcion">
+                    <span className="finanzas-filtro-izq">
+                      <input
+                        type="checkbox"
+                        checked={filtrosCobranza.soloMultiplesServicios}
+                        onChange={(e) => {
+                          setMostrarListaClientes(true);
+                          filtrosCobranza.setSoloMultiplesServicios(e.target.checked);
+                        }}
+                      />
+                      <span>2 o más servicios</span>
+                    </span>
+                  </label>
+                  <label className="finanzas-filtro-opcion">
+                    <span className="finanzas-filtro-izq">
+                      <input
+                        type="checkbox"
                         checked={filtrosCobranza.soloConPromesa}
-                        onChange={(e) =>
-                          filtrosCobranza.setSoloConPromesa(e.target.checked)
-                        }
+                        onChange={(e) => {
+                          setMostrarListaClientes(true);
+                          filtrosCobranza.setSoloConPromesa(e.target.checked);
+                        }}
                       />
                       <span>Con promesa activa</span>
                     </span>
@@ -756,10 +847,80 @@ export default function Finanzas() {
                 </div>
               </div>
 
+              {/* Columna 2: Tipo de Servicio */}
+              <div className="finanzas-filtros-col">
+                <div className="finanzas-filtros-titulo">
+                  Tipo de Servicio ({filtrosCobranza.tiposServicioSeleccionados.length})
+                </div>
+                <div className="finanzas-filtro-lista">
+                  {[
+                    { id: "INTERNET", label: "Internet" },
+                    { id: "TELEVISION", label: "Televisión" },
+                    { id: "COMBO", label: "Internet + Televisión" },
+                  ].map((tipo) => (
+                    <label key={tipo.id} className="finanzas-filtro-opcion">
+                      <span className="finanzas-filtro-izq">
+                        <input
+                          type="checkbox"
+                          checked={filtrosCobranza.tiposServicioSeleccionados.includes(
+                            tipo.id
+                          )}
+                          onChange={() =>
+                            toggleEnArray(
+                              filtrosCobranza.tiposServicioSeleccionados,
+                              filtrosCobranza.setTiposServicioSeleccionados,
+                              tipo.id
+                            )
+                          }
+                        />
+                        <span>{tipo.label}</span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              {/* Columna 3: Planes y Precios Activos */}
+              <div className="finanzas-filtros-col">
+                <div className="finanzas-filtros-titulo">
+                  Planes Activos ({filtrosCobranza.paquetesSeleccionados.length})
+                </div>
+                <div className="finanzas-filtro-lista">
+                  {opcionesFiltro.paquetes.length === 0 ? (
+                    <div className="finanzas-filtro-vacio">
+                      Sin planes activos registrados
+                    </div>
+                  ) : (
+                    opcionesFiltro.paquetes.map(([paq, total]) => (
+                      <label key={paq} className="finanzas-filtro-opcion">
+                        <span className="finanzas-filtro-izq">
+                          <input
+                            type="checkbox"
+                            checked={filtrosCobranza.paquetesSeleccionados.includes(
+                              paq
+                            )}
+                            onChange={() =>
+                              toggleEnArray(
+                                filtrosCobranza.paquetesSeleccionados,
+                                filtrosCobranza.setPaquetesSeleccionados,
+                                paq
+                              )
+                            }
+                          />
+                          <span>{paq}</span>
+                        </span>
+                        <span className="saga-text-muted">({total})</span>
+                      </label>
+                    ))
+                  )}
+                </div>
+              </div>
+
+              {/* Columna 4: Zona / Colonia (solo si existen registros reales) */}
               {opcionesFiltro.lugares.length > 0 && (
                 <div className="finanzas-filtros-col">
                   <div className="finanzas-filtros-titulo">
-                    Lugar / Colonia ({filtrosCobranza.lugaresSeleccionados.length})
+                    Zona / Colonia ({filtrosCobranza.lugaresSeleccionados.length})
                   </div>
                   <div className="finanzas-filtro-lista">
                     {opcionesFiltro.lugares.map(([lugar, total]) => (
@@ -786,90 +947,112 @@ export default function Finanzas() {
                   </div>
                 </div>
               )}
-
-              {opcionesFiltro.costos.length > 0 && (
-                <div className="finanzas-filtros-col">
-                  <div className="finanzas-filtros-titulo">
-                    Tarifa Mensual ({filtrosCobranza.costosSeleccionados.length})
-                  </div>
-                  <div className="finanzas-filtro-lista">
-                    {opcionesFiltro.costos.map(([costo, total]) => (
-                      <label key={costo} className="finanzas-filtro-opcion">
-                        <span className="finanzas-filtro-izq">
-                          <input
-                            type="checkbox"
-                            checked={filtrosCobranza.costosSeleccionados.includes(
-                              costo
-                            )}
-                            onChange={() =>
-                              toggleEnArray(
-                                filtrosCobranza.costosSeleccionados,
-                                filtrosCobranza.setCostosSeleccionados,
-                                costo
-                              )
-                            }
-                          />
-                          <span>{formatoMoneda(costo)}</span>
-                        </span>
-                        <span className="saga-text-muted">({total})</span>
-                      </label>
-                    ))}
-                  </div>
-                </div>
-              )}
             </div>
 
-            {/* Resultados filtrados */}
-            {filtrosCobranza.hayFiltrosActivos && (
+            {/* Resultados paginados */}
+            {mostrarListaClientes && (
               <div className="finanzas-resultados-dropdown">
-                {paginacionClientes.itemsPagina.length === 0 ? (
-                  <div style={{ padding: 14 }} className="saga-text-muted">
+                {paginacionClientes.itemsPaginados.length === 0 ? (
+                  <div className="finanzas-resultados-vacio">
                     Sin clientes coincidentes con los filtros aplicados.
                   </div>
                 ) : (
                   <>
-                    {paginacionClientes.itemsPagina.map((cli) => (
-                      <button
-                        key={cli.id}
-                        type="button"
-                        className="finanzas-cliente-item"
-                        onClick={() => seleccionarCliente(cli)}
-                      >
-                        <div>
-                          <div className="saga-table-primary">
-                            {obtenerNombreCliente(cli)}
+                    {paginacionClientes.itemsPaginados.map((cli) => {
+                      const telCli = extraerTelefonoCliente(cli);
+                      const ubiCli = extraerUbicacionRealCliente(cli);
+                      const paquetesActivos = extraerPaquetesActivosCliente(cli);
+                      const cantServicios = Math.max(
+                        Number(cli.total_servicios || 0),
+                        Number(cli.servicios_activos || 0),
+                        paquetesActivos.length
+                      );
+
+                      return (
+                        <button
+                          key={cli.id}
+                          type="button"
+                          className="finanzas-cliente-item"
+                          onClick={() => seleccionarCliente(cli)}
+                        >
+                          <div className="finanzas-cliente-info">
+                            <div className="finanzas-cliente-nombre-fila">
+                              <span className="saga-table-primary">
+                                {obtenerNombreCliente(cli)}
+                              </span>
+                              {cantServicios >= 2 && (
+                                <span className="finanzas-chip-multi">
+                                  {cantServicios} servicios
+                                </span>
+                              )}
+                            </div>
+                            <div className="saga-table-secondary">
+                              {cli.folio || `ID #${cli.id}`} • {cli.estado}
+                              {ubiCli ? ` • ${ubiCli}` : ""}
+                              {telCli ? ` • Tel: ${telCli}` : ""}
+                            </div>
+                            {paquetesActivos.length > 0 && (
+                              <div className="finanzas-cliente-paquetes">
+                                Plan(es) activo(s): {paquetesActivos.join(" + ")}
+                              </div>
+                            )}
                           </div>
-                          <div className="saga-table-secondary">
-                            {cli.folio || `ID #${cli.id}`} • {cli.estado}
-                            {cli.colonia || cli.zona_nombre
-                              ? ` • ${cli.colonia || cli.zona_nombre}`
-                              : ""}
+                          <div className="finanzas-cliente-montos">
+                            <div
+                              className={
+                                Number(cli.saldo_pendiente || 0) > 0
+                                  ? "saga-text-danger finanzas-saldo-monto"
+                                  : "saga-text-success finanzas-saldo-monto"
+                              }
+                            >
+                              {formatoMoneda(cli.saldo_pendiente)}
+                            </div>
+                            <div className="saga-table-secondary">
+                              Mensualidad: {formatoMoneda(cli.costo_mensual)}
+                            </div>
                           </div>
-                        </div>
-                        <div style={{ textAlign: "right" }}>
-                          <div
-                            className={
-                              Number(cli.saldo_pendiente || 0) > 0
-                                ? "saga-text-danger"
-                                : "saga-text-success"
+                        </button>
+                      );
+                    })}
+
+                    {paginacionClientes.totalPaginas > 1 && (
+                      <div className="finanzas-paginacion-bar">
+                        <span className="saga-table-secondary">
+                          Página {paginacionClientes.paginaActual} de{" "}
+                          {paginacionClientes.totalPaginas} (
+                          {paginacionClientes.totalItems} clientes)
+                        </span>
+                        <div className="finanzas-acciones-grupo">
+                          <button
+                            type="button"
+                            className="saga-btn saga-btn-secondary finanzas-btn-sm"
+                            disabled={paginacionClientes.paginaActual <= 1}
+                            onClick={() =>
+                              paginacionClientes.setPaginaActual(
+                                paginacionClientes.paginaActual - 1
+                              )
                             }
-                            style={{ fontWeight: 800 }}
                           >
-                            {formatoMoneda(cli.saldo_pendiente)}
-                          </div>
-                          <div className="saga-table-secondary">
-                            Tarifa: {formatoMoneda(cli.costo_mensual)}
-                          </div>
+                            Anterior
+                          </button>
+                          <button
+                            type="button"
+                            className="saga-btn saga-btn-secondary finanzas-btn-sm"
+                            disabled={
+                              paginacionClientes.paginaActual >=
+                              paginacionClientes.totalPaginas
+                            }
+                            onClick={() =>
+                              paginacionClientes.setPaginaActual(
+                                paginacionClientes.paginaActual + 1
+                              )
+                            }
+                          >
+                            Siguiente
+                          </button>
                         </div>
-                      </button>
-                    ))}
-                    <SagaPagination
-                      paginaActual={paginacionClientes.paginaActual}
-                      totalPaginas={paginacionClientes.totalPaginas}
-                      totalItems={paginacionClientes.totalItems}
-                      tamanoPagina={CLIENTES_POR_PAGINA}
-                      onCambiarPagina={paginacionClientes.irAPagina}
-                    />
+                      </div>
+                    )}
                   </>
                 )}
               </div>
@@ -878,7 +1061,7 @@ export default function Finanzas() {
 
           {/* Estado de cuenta del cliente seleccionado */}
           {cargandoCuenta ? (
-            <div className="saga-card" style={{ padding: 20 }}>
+            <div className="saga-card finanzas-cargando-box">
               Cargando estado de cuenta...
             </div>
           ) : (
@@ -888,25 +1071,39 @@ export default function Finanzas() {
                 <div className="finanzas-kpi-grid">
                   <div className="saga-card finanzas-kpi">
                     <span className="finanzas-kpi-label">CLIENTE ACTIVO</span>
-                    <span className="finanzas-kpi-value" style={{ fontSize: 17 }}>
+                    <span className="finanzas-kpi-value finanzas-kpi-nombre">
                       {obtenerNombreCliente(clienteSeleccionado)}
                     </span>
                     <span className="saga-table-secondary">
                       {clienteSeleccionado.folio || `ID #${clienteSeleccionado.id}`} •{" "}
                       {clienteSeleccionado.estado}
+                      {telefonoClienteActivo ? ` • Tel: ${telefonoClienteActivo}` : ""}
                     </span>
+                    {(estadoCuenta.servicios || []).length > 0 && (
+                      <span className="finanzas-kpi-servicios">
+                        Servicios:{" "}
+                        {estadoCuenta.servicios
+                          .map(
+                            (s) =>
+                              `${s.plan_nombre || "Servicio"} (${
+                                s.tipo_servicio_nombre || s.estado_codigo
+                              })`
+                          )
+                          .join(" + ")}
+                      </span>
+                    )}
                   </div>
 
                   <div className="saga-card finanzas-kpi">
                     <span className="finanzas-kpi-label">SALDO EXIGIBLE</span>
                     <span
                       className={`finanzas-kpi-value ${
-                        Number(estadoCuenta.resumen?.saldo_total || 0) > 0
+                        saldoExigibleCliente > 0
                           ? "saga-text-danger"
                           : "saga-text-success"
                       }`}
                     >
-                      {formatoMoneda(estadoCuenta.resumen?.saldo_total)}
+                      {formatoMoneda(saldoExigibleCliente)}
                     </span>
                     <span className="saga-table-secondary">
                       {cargosExigibles.length} cargo(s) pendiente(s)
@@ -915,7 +1112,7 @@ export default function Finanzas() {
 
                   <div className="saga-card finanzas-kpi">
                     <span className="finanzas-kpi-label">ACCIONES RÁPIDAS</span>
-                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                    <div className="finanzas-acciones-grupo">
                       {puedeCobrar && (
                         <button
                           type="button"
@@ -950,23 +1147,21 @@ export default function Finanzas() {
                 </div>
 
                 {/* Tabla de cargos */}
-                <div className="saga-card" style={{ padding: 16 }}>
+                <div className="saga-card finanzas-tabla-card">
                   <div className="finanzas-seccion-header">
                     <h4 className="finanzas-seccion-titulo">
                       Cargos del Cliente ({cargosFiltrados.length})
                     </h4>
-                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                    <div className="finanzas-acciones-grupo">
                       <input
                         type="text"
-                        className="saga-input"
-                        style={{ width: 220, height: 34 }}
+                        className="saga-input finanzas-input-filtro"
                         placeholder="Filtrar cargos..."
                         value={busquedaCargo}
                         onChange={(e) => setBusquedaCargo(e.target.value)}
                       />
                       <select
-                        className="saga-select"
-                        style={{ width: 170, height: 34 }}
+                        className="saga-select finanzas-select-filtro"
                         value={filtroEstadoCargo}
                         onChange={(e) => setFiltroEstadoCargo(e.target.value)}
                       >
@@ -1035,8 +1230,7 @@ export default function Finanzas() {
                                     Number(c.saldo_pendiente) === Number(c.total) && (
                                       <button
                                         type="button"
-                                        className="saga-btn saga-btn-danger"
-                                        style={{ minHeight: 28, padding: "2px 8px" }}
+                                        className="saga-btn saga-btn-danger finanzas-btn-xs"
                                         onClick={() => setCargoACancelar(c)}
                                       >
                                         Cancelar
@@ -1061,23 +1255,21 @@ export default function Finanzas() {
       {/* TAB 2: HISTORIAL DE PAGOS                             */}
       {/* ===================================================== */}
       {tabActiva === "pagos" && (
-        <div className="saga-card" style={{ padding: 16 }}>
+        <div className="saga-card finanzas-tabla-card">
           <div className="finanzas-seccion-header">
             <h3 className="finanzas-seccion-titulo">
               Historial de Recibos ({pagosFiltrados.length})
             </h3>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <div className="finanzas-acciones-grupo">
               <input
                 type="text"
-                className="saga-input"
-                style={{ width: 240, height: 34 }}
+                className="saga-input finanzas-input-filtro"
                 placeholder="Buscar folio, cliente, monto..."
                 value={busquedaPago}
                 onChange={(e) => setBusquedaPago(e.target.value)}
               />
               <select
-                className="saga-select"
-                style={{ width: 160, height: 34 }}
+                className="saga-select finanzas-select-filtro"
                 value={filtroEstadoPago}
                 onChange={(e) => setFiltroEstadoPago(e.target.value)}
               >
@@ -1146,8 +1338,7 @@ export default function Finanzas() {
                           {p.estado === "CONFIRMADO" && (
                             <button
                               type="button"
-                              className="saga-btn saga-btn-danger"
-                              style={{ minHeight: 28, padding: "2px 8px" }}
+                              className="saga-btn saga-btn-danger finanzas-btn-xs"
                               onClick={() => {
                                 setMotivoReverso("");
                                 setPagoAReversar(p);
@@ -1171,23 +1362,21 @@ export default function Finanzas() {
       {/* TAB 3: PROMESAS DE PAGO                               */}
       {/* ===================================================== */}
       {tabActiva === "promesas" && (
-        <div className="saga-card" style={{ padding: 16 }}>
+        <div className="saga-card finanzas-tabla-card">
           <div className="finanzas-seccion-header">
             <h3 className="finanzas-seccion-titulo">
               Promesas de Pago ({promesasFiltradas.length})
             </h3>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <div className="finanzas-acciones-grupo">
               <input
                 type="text"
-                className="saga-input"
-                style={{ width: 240, height: 34 }}
+                className="saga-input finanzas-input-filtro"
                 placeholder="Buscar por servicio, motivo, monto..."
                 value={busquedaPromesa}
                 onChange={(e) => setBusquedaPromesa(e.target.value)}
               />
               <select
-                className="saga-select"
-                style={{ width: 160, height: 34 }}
+                className="saga-select finanzas-select-filtro"
                 value={filtroEstadoPromesa}
                 onChange={(e) => setFiltroEstadoPromesa(e.target.value)}
               >
@@ -1248,8 +1437,7 @@ export default function Finanzas() {
                             <div className="saga-table-actions">
                               <button
                                 type="button"
-                                className="saga-btn saga-btn-success"
-                                style={{ minHeight: 28, padding: "2px 8px" }}
+                                className="saga-btn saga-btn-success finanzas-btn-xs"
                                 onClick={() =>
                                   handleAccionPromesa(pr.id, "autorizar")
                                 }
@@ -1258,8 +1446,7 @@ export default function Finanzas() {
                               </button>
                               <button
                                 type="button"
-                                className="saga-btn saga-btn-danger"
-                                style={{ minHeight: 28, padding: "2px 8px" }}
+                                className="saga-btn saga-btn-danger finanzas-btn-xs"
                                 onClick={() =>
                                   handleAccionPromesa(pr.id, "rechazar")
                                 }
@@ -1280,16 +1467,14 @@ export default function Finanzas() {
       )}
 
       {/* ===================================================== */}
-      {/* MODALES EXTRAÍDOS Y GLOBALES                          */}
+      {/* MODALES                                               */}
       {/* ===================================================== */}
       <ModalCobro
         abierto={modalCobroAbierto}
         onCerrar={() => setModalCobroAbierto(false)}
         nombreCliente={obtenerNombreCliente(clienteSeleccionado)}
-        coloniaVerificada={
-          clienteSeleccionado?.colonia || clienteSeleccionado?.zona_nombre
-        }
-        telefonoVerificado={clienteSeleccionado?.telefono}
+        coloniaVerificada={extraerUbicacionRealCliente(clienteSeleccionado)}
+        telefonoVerificado={telefonoClienteActivo}
         errorModalCobro={errorModalCobro}
         cargosExigibles={cargosExigibles}
         cargosSeleccionados={cargosSeleccionados}
@@ -1352,7 +1537,11 @@ export default function Finanzas() {
             </div>
             <form onSubmit={handleGuardarCargoExtra}>
               <div className="saga-modal-body">
-                <SagaAlert tipo="error" mensaje={errorModalCargo} />
+                {errorModalCargo && (
+                  <div className="saga-form-error finanzas-mb-12">
+                    {errorModalCargo}
+                  </div>
+                )}
                 <div className="saga-form-row">
                   <div className="saga-form-group">
                     <label>Concepto *</label>
@@ -1387,7 +1576,8 @@ export default function Finanzas() {
                       <option value="">General del cliente</option>
                       {(estadoCuenta?.servicios || []).map((s) => (
                         <option key={s.id} value={s.id}>
-                          {s.folio} — {s.nombre_servicio || "Servicio"}
+                          {s.codigo_servicio || s.folio} —{" "}
+                          {s.plan_nombre || s.nombre_servicio || "Servicio"}
                         </option>
                       ))}
                     </select>
@@ -1475,11 +1665,11 @@ export default function Finanzas() {
             </div>
             <form onSubmit={handleGenerarMensualidades}>
               <div className="saga-modal-body">
-                <div className="saga-form-info" style={{ marginBottom: 12 }}>
+                <div className="saga-form-info finanzas-mb-12">
                   Genera de forma idempotente los cargos mensuales de los
                   servicios activos sin duplicar periodos existentes.
                 </div>
-                <div className="saga-form-group" style={{ marginBottom: 0 }}>
+                <div className="saga-form-group finanzas-mb-0">
                   <label>Periodo (YYYY-MM) *</label>
                   <input
                     type="month"
@@ -1511,41 +1701,102 @@ export default function Finanzas() {
         </div>
       )}
 
-      {/* Confirmación Global: Reverso de Pago */}
-      <SagaConfirmModal
-        abierto={Boolean(pagoAReversar)}
-        titulo={`Reversar Recibo ${pagoAReversar?.folio || ""}`}
-        mensaje="Esta acción devolverá el saldo pendiente a los cargos cubiertos y registrará el movimiento en auditoría."
-        detalle={
-          <div className="saga-form-group" style={{ marginBottom: 0 }}>
-            <label>Motivo obligatorio del reverso</label>
-            <input
-              type="text"
-              className="saga-input"
-              placeholder="Ej. Error de captura en monto o método"
-              value={motivoReverso}
-              onChange={(e) => setMotivoReverso(e.target.value)}
-            />
+      {/* Modal Confirmación: Reverso de Pago */}
+      {pagoAReversar && (
+        <div className="saga-modal-overlay">
+          <div className="saga-modal saga-modal-sm">
+            <div className="saga-modal-header">
+              <h3 className="saga-modal-title">
+                Reversar Recibo {pagoAReversar.folio || ""}
+              </h3>
+              <button
+                type="button"
+                className="saga-btn-close"
+                onClick={() => setPagoAReversar(null)}
+              >
+                ×
+              </button>
+            </div>
+            <div className="saga-modal-body">
+              <div className="saga-form-warning finanzas-mb-12">
+                Esta acción devolverá el saldo pendiente a los cargos cubiertos
+                y registrará el movimiento en auditoría.
+              </div>
+              <div className="saga-form-group finanzas-mb-0">
+                <label>Motivo obligatorio del reverso *</label>
+                <input
+                  type="text"
+                  className="saga-input"
+                  placeholder="Ej. Error de captura en monto o método"
+                  value={motivoReverso}
+                  onChange={(e) => setMotivoReverso(e.target.value)}
+                />
+              </div>
+            </div>
+            <div className="saga-modal-footer">
+              <button
+                type="button"
+                className="saga-btn saga-btn-secondary"
+                onClick={() => setPagoAReversar(null)}
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                className="saga-btn saga-btn-danger"
+                disabled={procesandoReverso}
+                onClick={confirmarReversoPago}
+              >
+                {procesandoReverso ? "Procesando..." : "Confirmar Reverso"}
+              </button>
+            </div>
           </div>
-        }
-        textoConfirmar="Confirmar Reverso"
-        cargando={procesandoReverso}
-        onConfirmar={confirmarReversoPago}
-        onCancelar={() => setPagoAReversar(null)}
-      />
+        </div>
+      )}
 
-      {/* Confirmación Global: Cancelar Cargo */}
-      <SagaConfirmModal
-        abierto={Boolean(cargoACancelar)}
-        titulo={`Cancelar Cargo ${cargoACancelar?.folio || ""}`}
-        mensaje={`¿Deseas cancelar el cargo "${cargoACancelar?.concepto_nombre || ""}" por ${formatoMoneda(
-          cargoACancelar?.total
-        )}?`}
-        textoConfirmar="Sí, cancelar cargo"
-        cargando={procesandoCancelacion}
-        onConfirmar={confirmarCancelarCargo}
-        onCancelar={() => setCargoACancelar(null)}
-      />
+      {/* Modal Confirmación: Cancelar Cargo */}
+      {cargoACancelar && (
+        <div className="saga-modal-overlay">
+          <div className="saga-modal saga-modal-sm">
+            <div className="saga-modal-header">
+              <h3 className="saga-modal-title">
+                Cancelar Cargo {cargoACancelar.folio || ""}
+              </h3>
+              <button
+                type="button"
+                className="saga-btn-close"
+                onClick={() => setCargoACancelar(null)}
+              >
+                ×
+              </button>
+            </div>
+            <div className="saga-modal-body">
+              <p className="finanzas-modal-texto">
+                ¿Deseas cancelar el cargo{" "}
+                <strong>"{cargoACancelar.concepto_nombre || ""}"</strong> por{" "}
+                <strong>{formatoMoneda(cargoACancelar.total)}</strong>?
+              </p>
+            </div>
+            <div className="saga-modal-footer">
+              <button
+                type="button"
+                className="saga-btn saga-btn-secondary"
+                onClick={() => setCargoACancelar(null)}
+              >
+                Volver
+              </button>
+              <button
+                type="button"
+                className="saga-btn saga-btn-danger"
+                disabled={procesandoCancelacion}
+                onClick={confirmarCancelarCargo}
+              >
+                {procesandoCancelacion ? "Cancelando..." : "Sí, cancelar cargo"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
