@@ -20,4 +20,7 @@ frontend/.env
 .vscode/
 
 # Logs
-npm-debug.log*      
+npm-debug.log*
+
+# Certificados SSL de base de datos (MariaDB Cloud)
+backend/certs/*.pem
