@@ -3,8 +3,16 @@ import { API_URL } from "./api.js";
 const baseApi = String(API_URL || "").replace(/\/+$/, "");
 export const PREFIJO_API = baseApi.endsWith("/api") ? baseApi : `${baseApi}/api`;
 
+function obtenerTokenSesion() {
+  return (
+    sessionStorage.getItem("saga_token") ||
+    localStorage.getItem("saga_token") ||
+    ""
+  );
+}
+
 export async function apiRequest(ruta, opciones = {}) {
-  const token = sessionStorage.getItem("saga_token");
+  const token = obtenerTokenSesion();
   const { headers: headersExtra, body, ...restoOpciones } = opciones;
   const esFormData = typeof FormData !== "undefined" && body instanceof FormData;
 
