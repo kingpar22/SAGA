@@ -75,7 +75,7 @@ async function obtenerCatalogosServicioData() {
     "SELECT id, codigo, nombre FROM estados_servicio WHERE activo = 1 ORDER BY id ASC"
   );
   const [zonas] = await pool.query(
-    "SELECT id, codigo, nombre FROM zonas WHERE activo = 1 ORDER BY nombre ASC"
+    "SELECT id, codigo, nombre FROM zonas WHERE estado = 'ACTIVA' ORDER BY nombre ASC"
   );
   const [planes] = await pool.query(
     `SELECT id, nombre, velocidad_bajada_mbps, velocidad_subida_mbps, precio
@@ -84,7 +84,7 @@ async function obtenerCatalogosServicioData() {
      ORDER BY precio ASC, nombre ASC`
   );
   const [paquetesTv] = await pool.query(
-    `SELECT id, nombre, precio
+    `SELECT id, servidor_xtream_id, codigo, nombre, precio, descripcion
      FROM paquetes_tv
      WHERE activo = 1
      ORDER BY precio ASC, nombre ASC`
@@ -101,27 +101,27 @@ async function obtenerCatalogosServicioData() {
 
 async function obtenerCatalogosRedData() {
   const [routers] = await pool.query(
-    `SELECT id, codigo, nombre, ip_gestion, estado, escritura_habilitada
+    `SELECT id, codigo, nombre, host, estado, escritura_habilitada
      FROM routers_mikrotik
-     WHERE activo = 1
+     WHERE estado <> 'INACTIVO'
      ORDER BY nombre ASC`
   );
   const [nodos] = await pool.query(
-    `SELECT id, codigo, nombre, zona_id
+    `SELECT id, codigo, nombre, sitio_id
      FROM nodos
-     WHERE activo = 1
+     WHERE estado <> 'INACTIVO'
      ORDER BY nombre ASC`
   );
   const [sectores] = await pool.query(
     `SELECT id, codigo, nombre, nodo_id
      FROM sectores
-     WHERE activo = 1
+     WHERE estado <> 'INACTIVO'
      ORDER BY nombre ASC`
   );
   const [naps] = await pool.query(
-    `SELECT id, codigo, nombre, zona_id, nodo_id
+    `SELECT id, codigo, nombre, zona_id, pon_id
      FROM naps
-     WHERE activo = 1
+     WHERE estado <> 'INACTIVA'
      ORDER BY codigo ASC`
   );
 
@@ -153,7 +153,6 @@ async function listarServiciosDeCliente(clienteId) {
        es.nombre AS estado_nombre,
        s.fecha_alta,
        s.dia_corte,
-       s.condiciones_especiales,
        s.dias_gracia,
        s.precio_personalizado,
        s.suspension_automatica,
@@ -249,7 +248,7 @@ async function listarServiciosDeCliente(clienteId) {
        ON rm.id = COALESCE(si.router_mikrotik_id, stv.router_mikrotik_id, cpp.router_mikrotik_id)
      LEFT JOIN nodos n ON n.id = si.nodo_id
      LEFT JOIN naps nap ON nap.id = si.puerto_nap_id
-     LEFT JOIN ubicaciones_servicio ub ON ub.servicio_id = s.id AND ub.activo = 1
+     LEFT JOIN ubicaciones_servicio ub ON ub.servicio_id = s.id AND ub.es_actual = 1
      WHERE s.cliente_id = ?
      ORDER BY s.id DESC`,
     [clienteId]
@@ -257,6 +256,11 @@ async function listarServiciosDeCliente(clienteId) {
 
   return filas.map((fila) => ({
     ...fila,
+    condiciones_especiales:
+      Number(fila.dias_gracia || 0) > 0 ||
+      fila.precio_personalizado !== null ||
+      Number(fila.suspension_automatica ?? 1) === 0 ||
+      Number(fila.reactivacion_automatica ?? 1) === 0,
     pppoe: fila.pppoe_id
       ? {
           id: fila.pppoe_id,
@@ -399,10 +403,10 @@ async function crearServicioCliente(clienteId, body, codigoTipoEsperado, usuario
     const [insSrv] = await conexion.query(
       `INSERT INTO servicios
          (cliente_id, folio, nombre_servicio, tipo_servicio_id, zona_id,
-          estado_servicio_id, fecha_alta, dia_corte, condiciones_especiales,
+          estado_servicio_id, fecha_alta, dia_corte,
           dias_gracia, precio_personalizado, suspension_automatica,
           reactivacion_automatica, observaciones, creado_por)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         clienteId,
         folio,
@@ -412,7 +416,6 @@ async function crearServicioCliente(clienteId, body, codigoTipoEsperado, usuario
         estadoServicioId,
         fechaAlta,
         diaCorte,
-        condicionesEspeciales ? 1 : 0,
         diasGracia,
         precioPersonalizado,
         suspensionAutomatica ? 1 : 0,
@@ -877,7 +880,7 @@ async function actualizarUbicacionServicio(clienteId, servicioId, body) {
         : null;
 
     const [existentes] = await conexion.query(
-      "SELECT id FROM ubicaciones_servicio WHERE servicio_id = ? AND activo = 1 LIMIT 1",
+      "SELECT id FROM ubicaciones_servicio WHERE servicio_id = ? AND es_actual = 1 LIMIT 1",
       [servicioId]
     );
 
@@ -913,7 +916,7 @@ async function actualizarUbicacionServicio(clienteId, servicioId, body) {
       await conexion.query(
         `INSERT INTO ubicaciones_servicio
            (servicio_id, calle, numero_exterior, numero_interior, colonia,
-            codigo_postal, municipio, estado_geografico, referencias, latitud, longitud, activo)
+            codigo_postal, municipio, estado_geografico, referencias, latitud, longitud, es_actual)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
         [
           servicioId,
