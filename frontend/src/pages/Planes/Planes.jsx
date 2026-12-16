@@ -52,10 +52,12 @@ export default function Planes() {
           ).toUpperCase() === "SUPERADMIN"
       ));
 
-  const puede = (permiso) =>
-    esSuperadmin ||
-    permisos.includes(permiso) ||
-    permisos.includes("roles.administrar");
+  const puede = (permiso) => esSuperadmin || permisos.includes(permiso);
+
+  const denegarAccion = (accionTexto) => {
+    setMensaje("");
+    setError(`No tienes permiso para ${accionTexto}.`);
+  };
 
   const token = () => sessionStorage.getItem("saga_token");
 
@@ -131,12 +133,18 @@ export default function Planes() {
     if (nuevaSeccion === seccion) return;
     setSeccion(nuevaSeccion);
     setBusqueda("");
+    setError("");
     setModal(null);
     setPlanActual(null);
     setPlanConfirmacion(null);
   };
 
   const abrirNuevo = () => {
+    if (!puede("planes.crear")) {
+      denegarAccion("crear planes");
+      return;
+    }
+    setError("");
     setForm(esTv ? FORM_TV_INICIAL : FORM_INTERNET_INICIAL);
     setPlanActual(null);
     setErrorModal("");
@@ -144,6 +152,11 @@ export default function Planes() {
   };
 
   const abrirEditar = (plan) => {
+    if (!puede("planes.editar")) {
+      denegarAccion("editar planes");
+      return;
+    }
+    setError("");
     setPlanActual(plan);
     if (esTv) {
       setForm({
@@ -164,6 +177,15 @@ export default function Planes() {
     setModal("form");
   };
 
+  const solicitarCambioEstado = (plan) => {
+    if (!puede("planes.estado")) {
+      denegarAccion("activar o inactivar planes");
+      return;
+    }
+    setError("");
+    setPlanConfirmacion(plan);
+  };
+
   const abrirVer = (plan) => {
     setPlanActual(plan);
     setModal("ver");
@@ -176,6 +198,15 @@ export default function Planes() {
 
   const guardar = async (e) => {
     e.preventDefault();
+    const permisoRequerido = planActual ? "planes.editar" : "planes.crear";
+    if (!puede(permisoRequerido)) {
+      setErrorModal(
+        planActual
+          ? "No tienes permiso para editar planes."
+          : "No tienes permiso para crear planes."
+      );
+      return;
+    }
     try {
       setGuardando(true);
       setErrorModal("");
@@ -198,6 +229,11 @@ export default function Planes() {
   };
 
   const cambiarEstado = async (plan) => {
+    if (!puede("planes.estado")) {
+      setPlanConfirmacion(null);
+      denegarAccion("activar o inactivar planes");
+      return;
+    }
     const nuevo = Number(plan.activo) === 1 ? 0 : 1;
     try {
       setGuardando(true);
@@ -251,12 +287,10 @@ export default function Planes() {
               : "Administra los planes de Internet disponibles en SAGA."}
           </p>
         </div>
-        {puede("planes.crear") && (
-          <button className="saga-btn saga-btn-primary" onClick={abrirNuevo}>
-            <i className="fas fa-plus"></i>{" "}
-            {esTv ? "Agregar plan de TV" : "Agregar plan"}
-          </button>
-        )}
+        <button className="saga-btn saga-btn-primary" onClick={abrirNuevo}>
+          <i className="fas fa-plus"></i>{" "}
+          {esTv ? "Agregar plan de TV" : "Agregar plan"}
+        </button>
       </div>
 
       {/* Selector de sección: Internet vs TV */}
@@ -435,32 +469,28 @@ export default function Planes() {
                         >
                           <i className="fas fa-eye"></i>
                         </button>
-                        {puede("planes.editar") && (
-                          <button
-                            className="planes-action editar"
-                            title="Editar"
-                            onClick={() => abrirEditar(p)}
-                          >
-                            <i className="fas fa-pen"></i>
-                          </button>
-                        )}
-                        {puede("planes.estado") && (
-                          <button
-                            className={`planes-action ${
-                              Number(p.activo) === 1 ? "desactivar" : "activar"
+                        <button
+                          className="planes-action editar"
+                          title="Editar"
+                          onClick={() => abrirEditar(p)}
+                        >
+                          <i className="fas fa-pen"></i>
+                        </button>
+                        <button
+                          className={`planes-action ${
+                            Number(p.activo) === 1 ? "desactivar" : "activar"
+                          }`}
+                          title={
+                            Number(p.activo) === 1 ? "Inactivar" : "Activar"
+                          }
+                          onClick={() => solicitarCambioEstado(p)}
+                        >
+                          <i
+                            className={`fas ${
+                              Number(p.activo) === 1 ? "fa-ban" : "fa-check"
                             }`}
-                            title={
-                              Number(p.activo) === 1 ? "Inactivar" : "Activar"
-                            }
-                            onClick={() => setPlanConfirmacion(p)}
-                          >
-                            <i
-                              className={`fas ${
-                                Number(p.activo) === 1 ? "fa-ban" : "fa-check"
-                              }`}
-                            ></i>
-                          </button>
-                        )}
+                          ></i>
+                        </button>
                       </div>
                     </td>
                   </tr>
@@ -742,14 +772,12 @@ export default function Planes() {
               >
                 Cerrar
               </button>
-              {puede("planes.editar") && (
-                <button
-                  className="saga-btn saga-btn-primary"
-                  onClick={() => abrirEditar(planActual)}
-                >
-                  Editar plan
-                </button>
-              )}
+              <button
+                className="saga-btn saga-btn-primary"
+                onClick={() => abrirEditar(planActual)}
+              >
+                Editar plan
+              </button>
             </div>
           </div>
         </div>

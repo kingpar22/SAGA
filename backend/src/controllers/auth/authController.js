@@ -6,6 +6,9 @@ const { randomUUID } = require("node:crypto");
 const { notify, revoke, notifyChanged } = require("../../services/sesiones/sessionService");
 const { obtenerDispositivo, fijarCookie } = require("../../services/dispositivos/deviceService");
 
+const formatearFechaUTC = (fecha) =>
+  fecha.toISOString().slice(0, 19).replace("T", " ");
+
 // ==========================================
 // OBTENER ROLES ACTIVOS DE UN USUARIO
 // ==========================================
@@ -243,6 +246,7 @@ const login = async (req, res) => {
     const sessionDuration =
       mantenerSesion === true ? 30 * 24 * 60 * 60 * 1000 : 2 * 60 * 60 * 1000;
     const expires = new Date(Date.now() + sessionDuration);
+    const expiresSql = formatearFechaUTC(expires);
     // Solo ADMINISTRADOR puede mantener sesiones simultáneas.
     // SUPERADMIN y empleados quedan limitados a una sesión.
     const esSuperadmin = roles.some((r) => r.codigo === "SUPERADMIN");
@@ -314,7 +318,7 @@ const login = async (req, res) => {
           sessionId,
           tokenHash,
           (req.get("user-agent") || "Dispositivo").slice(0, 150),
-          expires,
+          expiresSql,
           req.ip || null,
           (req.get("user-agent") || "").slice(0, 500),
           device.hash,

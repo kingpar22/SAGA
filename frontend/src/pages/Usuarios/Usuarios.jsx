@@ -8,6 +8,7 @@ import ModalFormUsuario from "../../componentes/Usuarios/ModalFormUsuario.jsx";
 import ModalPasswordUsuario from "../../componentes/Usuarios/ModalPasswordUsuario.jsx";
 import ModalEstadoUsuario from "../../componentes/Usuarios/ModalEstadoUsuario.jsx";
 import { API_URL } from "../../servicios/api.js";
+
 function Usuarios() {
     // ==========================================
     // SESIÓN Y PERMISOS DEL USUARIO ACTUAL
@@ -42,6 +43,7 @@ function Usuarios() {
         tienePermiso("accesos_especiales.otorgar");
     const puedeRevocarAccesosEspeciales =
         tienePermiso("accesos_especiales.revocar");
+
     // ==========================================
     // ESTADOS - NUEVO USUARIO
     // ==========================================
@@ -53,6 +55,7 @@ function Usuarios() {
         useState(false);
     const [errorFormulario, setErrorFormulario] =
         useState("");
+
     // ==========================================
     // ESTADOS - VER USUARIO
     // ==========================================
@@ -60,6 +63,7 @@ function Usuarios() {
         useState(false);
     const [usuarioVer, setUsuarioVer] =
         useState(null);
+
     // ==========================================
     // ESTADOS - EDITAR USUARIO
     // ==========================================
@@ -71,6 +75,7 @@ function Usuarios() {
         useState(false);
     const [errorEdicion, setErrorEdicion] =
         useState("");
+
     // ==========================================
     // ESTADOS - RESTABLECER CONTRASEÑA
     // ==========================================
@@ -82,6 +87,7 @@ function Usuarios() {
         useState(false);
     const [errorPassword, setErrorPassword] =
         useState("");
+
     // ==========================================
     // ESTADOS - ACTIVAR / DESACTIVAR
     // ==========================================
@@ -93,6 +99,7 @@ function Usuarios() {
         useState(false);
     const [errorEstado, setErrorEstado] =
         useState("");
+
     // ==========================================
     // ESTADOS - AVISOS
     // ==========================================
@@ -102,6 +109,7 @@ function Usuarios() {
             tipo: "exito",
             mensaje: ""
         });
+
     // ==========================================
     // ESTADOS - LISTA DE USUARIOS
     // ==========================================
@@ -189,6 +197,7 @@ function Usuarios() {
         fecha_fin: "",
         motivo: ""
     });
+
     // Actualización del historial mientras la ventana de accesos esté abierta.
     // El servidor decide el estado real; el temporizador evita recargas manuales.
     useEffect(() => {
@@ -229,20 +238,39 @@ function Usuarios() {
         const intervalo = window.setInterval(() => setRelojAccesos(Date.now()), 1000);
         return () => window.clearInterval(intervalo);
     }, [modalAccesos]);
-    const fechaLocalInput = (fecha) => {
-        const p = (n) => String(n).padStart(2, "0");
-        return `${fecha.getFullYear()}-${p(fecha.getMonth()+1)}-${p(fecha.getDate())}T${p(fecha.getHours())}:${p(fecha.getMinutes())}`;
+
+    const parsearFechaUTC = (valor) => {
+        if (!valor) return null;
+        if (valor instanceof Date) {
+            return Number.isNaN(valor.getTime()) ? null : valor;
+        }
+        if (typeof valor === "string") {
+            const limpia = valor.trim();
+            const tieneZona = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(limpia);
+            const normalizada = tieneZona
+                ? limpia
+                : `${limpia.replace(" ", "T")}Z`;
+            const d = new Date(normalizada);
+            return Number.isNaN(d.getTime()) ? null : d;
+        }
+        const d = new Date(valor);
+        return Number.isNaN(d.getTime()) ? null : d;
     };
+
     const minutosDuracion = Number(duracionAcceso) *
         ({ minutos: 1, horas: 60, dias: 1440 }[unidadAcceso] || 1);
     const duracionValida = Number.isFinite(minutosDuracion) && Number.isInteger(Number(duracionAcceso)) &&
         Number(duracionAcceso) > 0 && Number(duracionAcceso) <= 365;
+
     const obtenerEstadoAcceso = (acceso) => {
         if (acceso.estado_acceso === "REVOCADO") return "REVOCADO";
-        if (acceso.tipo_acceso === "TEMPORAL" && acceso.fecha_fin &&
-            new Date(acceso.fecha_fin).getTime() <= relojAccesos) return "EXPIRADO";
+        if (acceso.tipo_acceso === "TEMPORAL" && acceso.fecha_fin) {
+            const finDate = parsearFechaUTC(acceso.fecha_fin);
+            if (finDate && finDate.getTime() <= relojAccesos) return "EXPIRADO";
+        }
         return acceso.estado_acceso;
     };
+
     // ==========================================
     // ESTADOS - REVOCAR ACCESO ESPECIAL
     // ==========================================
@@ -266,6 +294,7 @@ function Usuarios() {
         revocandoAcceso,
         setRevocandoAcceso
     ] = useState(false);
+
     // ==========================================
     // MOSTRAR AVISO
     // ==========================================
@@ -286,11 +315,13 @@ function Usuarios() {
             });
         }, 3000);
     };
+
     // ==========================================
     // OBTENER TOKEN
     // ==========================================
     const obtenerToken = () =>
         sessionStorage.getItem("saga_token");
+
     // ==========================================
     // CARGAR USUARIOS
     // ==========================================
@@ -332,6 +363,7 @@ function Usuarios() {
     useEffect(() => {
         cargarUsuarios();
     }, []);
+
     // ==========================================
     // NUEVO USUARIO
     // ==========================================
@@ -417,6 +449,7 @@ function Usuarios() {
             setGuardando(false);
         }
     };
+
     // ==========================================
     // VER USUARIO
     // ==========================================
@@ -428,6 +461,7 @@ function Usuarios() {
         setModalVer(false);
         setUsuarioVer(null);
     };
+
     // ==========================================
     // EDITAR USUARIO
     // ==========================================
@@ -519,6 +553,7 @@ function Usuarios() {
             setGuardandoEdicion(false);
         }
     };
+
     // ==========================================
     // RESTABLECER CONTRASEÑA
     // ==========================================
@@ -581,6 +616,7 @@ function Usuarios() {
             setGuardandoPassword(false);
         }
     };
+
     // ==========================================
     // ACTIVAR / DESACTIVAR USUARIO
     // ==========================================
@@ -648,6 +684,7 @@ function Usuarios() {
             setCambiandoEstado(false);
         }
     };
+
     // ==========================================
     // FORMATEAR FECHA
     // ==========================================
@@ -655,18 +692,14 @@ function Usuarios() {
         if (!fecha) {
             return "—";
         }
-        const fechaObjeto =
-            new Date(fecha);
-        if (
-            Number.isNaN(
-                fechaObjeto.getTime()
-            )
-        ) {
+        const fechaObjeto = parsearFechaUTC(fecha);
+        if (!fechaObjeto) {
             return fecha;
         }
         return fechaObjeto.toLocaleString(
             "es-MX",
             {
+                timeZone: "America/Mexico_City",
                 day: "2-digit",
                 month: "2-digit",
                 year: "numeric",
@@ -675,6 +708,7 @@ function Usuarios() {
             }
         );
     };
+
     // ==========================================
     // DETECTAR SUPERADMIN
     // ==========================================
@@ -716,6 +750,7 @@ function Usuarios() {
         }
         return false;
     };
+
     // ==========================================
     // CARGAR HISTORIAL DE ACCESOS
     // ==========================================
@@ -760,6 +795,7 @@ function Usuarios() {
                 setCargandoAccesos(false);
             }
         };
+
     // ==========================================
     // CARGAR CATÁLOGO
     // ==========================================
@@ -808,6 +844,7 @@ function Usuarios() {
                 setCargandoCatalogo(false);
             }
         };
+
     // ==========================================
     // ABRIR ACCESOS ESPECIALES
     // ==========================================
@@ -845,6 +882,7 @@ function Usuarios() {
                 await cargarCatalogoPermisos();
             }
         };
+
     // ==========================================
     // CERRAR ACCESOS ESPECIALES
     // ==========================================
@@ -871,6 +909,7 @@ function Usuarios() {
             motivo: ""
         });
     };
+
     // ==========================================
     // CAMBIAR FORMULARIO DE ACCESO
     // ==========================================
@@ -898,6 +937,7 @@ function Usuarios() {
             }
         );
     };
+
     // ==========================================
     // OTORGAR ACCESO ESPECIAL
     // ==========================================
@@ -974,11 +1014,19 @@ function Usuarios() {
                     formularioAcceso.tipo ===
                     "TEMPORAL"
                 ) {
-                    const inicio = formularioAcceso.fecha_inicio
-                        ? new Date(formularioAcceso.fecha_inicio) : new Date();
-                    cuerpo.fecha_fin = fechaExacta
-                        ? formularioAcceso.fecha_fin
-                        : fechaLocalInput(new Date(inicio.getTime() + minutosDuracion * 60000));
+                    if (fechaExacta) {
+                        const fechaExactaDate = new Date(formularioAcceso.fecha_fin);
+                        cuerpo.fecha_fin = Number.isFinite(fechaExactaDate.getTime())
+                            ? fechaExactaDate.toISOString()
+                            : formularioAcceso.fecha_fin;
+                    } else {
+                        const baseInicio = formularioAcceso.fecha_inicio
+                            ? parsearFechaUTC(formularioAcceso.fecha_inicio) || new Date()
+                            : new Date();
+                        cuerpo.fecha_fin = new Date(
+                            baseInicio.getTime() + minutosDuracion * 60000
+                        ).toISOString();
+                    }
                 }
                 const respuesta =
                     await fetch(
@@ -1036,6 +1084,7 @@ function Usuarios() {
                 setGuardandoAcceso(false);
             }
         };
+
     // ==========================================
     // ABRIR REVOCACIÓN
     // ==========================================
@@ -1051,6 +1100,7 @@ function Usuarios() {
             setErrorRevocacion("");
             setModalRevocarAcceso(true);
         };
+
     // ==========================================
     // CERRAR REVOCACIÓN
     // ==========================================
@@ -1064,6 +1114,7 @@ function Usuarios() {
             setMotivoRevocacion("");
             setErrorRevocacion("");
         };
+
     // ==========================================
     // REVOCAR ACCESO
     // ==========================================
@@ -1141,6 +1192,7 @@ function Usuarios() {
                 setRevocandoAcceso(false);
             }
         };
+
     // ==========================================
     // PERMISOS DISPONIBLES PARA EL SELECT
     // ==========================================
@@ -1173,6 +1225,7 @@ function Usuarios() {
             catalogoPermisos,
             accesosEspeciales
         ]);
+
     // ==========================================
     // FILTRAR USUARIOS
     // ==========================================
@@ -1206,6 +1259,7 @@ function Usuarios() {
             usuarios,
             busqueda
         ]);
+
     // ==========================================
     // PAGINACIÓN
     // ==========================================
@@ -1254,6 +1308,7 @@ function Usuarios() {
             );
             setPaginaActual(1);
         };
+
     // ==========================================
     // CLASE DEL ESTADO DE ACCESO
     // ==========================================
@@ -1272,6 +1327,7 @@ function Usuarios() {
                     return "";
             }
         };
+
     // ==========================================
     // INTERFAZ
     // ==========================================
@@ -2497,4 +2553,5 @@ function Usuarios() {
         </section>
     );
 }
+
 export default Usuarios;

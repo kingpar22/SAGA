@@ -66,7 +66,7 @@ app.get("/", (req, res) => {
 app.get("/api/health", async (req, res) => {
   try {
     const [resultado] = await pool.query(
-      "SELECT DATABASE() AS base_datos, VERSION() AS version"
+      "SELECT DATABASE() AS base_datos, VERSION() AS version, NOW() AS hora_bd, UTC_TIMESTAMP() AS hora_utc"
     );
 
     return res.status(200).json({
@@ -75,6 +75,8 @@ app.get("/api/health", async (req, res) => {
       database: "conectada",
       base_datos: resultado[0].base_datos,
       version: resultado[0].version,
+      hora_bd: resultado[0].hora_bd,
+      hora_utc: resultado[0].hora_utc,
     });
   } catch (error) {
     console.error("Error de base de datos:", error.message);

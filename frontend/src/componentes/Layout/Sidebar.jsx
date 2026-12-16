@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import "./Sidebar.css";
 import LogoutConfirm from "./LogoutConfirm.jsx";
 
+const ROLES_SUPERADMIN = ["SUPERADMIN"];
 const ROLES_ADMIN = ["ADMIN", "ADMINISTRADOR", "SUPERADMIN"];
 const GRUPOS_CON_SUBMENU = [
   "clientes",
@@ -49,12 +50,18 @@ function Sidebar({ abierto, onLogout, onNavigate, paginaActual }) {
   const permisos = Array.isArray(usuario.permisos) ? usuario.permisos : [];
   const roles = Array.isArray(usuario.roles) ? usuario.roles : [];
 
+  const rolCodigo = (rol) =>
+    String(typeof rol === "string" ? rol : rol?.codigo || "").toUpperCase();
+
+  const esSuperadmin = roles.some((rol) =>
+    ROLES_SUPERADMIN.includes(rolCodigo(rol)),
+  );
   const esAdministrador = roles.some((rol) =>
-    ROLES_ADMIN.includes(typeof rol === "string" ? rol : rol?.codigo),
+    ROLES_ADMIN.includes(rolCodigo(rol)),
   );
 
   const tiene = (...claves) =>
-    esAdministrador || claves.some((clave) => permisos.includes(clave));
+    esSuperadmin || claves.some((clave) => permisos.includes(clave));
 
   const menu = [
     {
@@ -155,7 +162,12 @@ function Sidebar({ abierto, onLogout, onNavigate, paginaActual }) {
       pagina: "planes",
       titulo: "Planes",
       icono: "fa-wifi",
-      visible: esAdministrador,
+      visible: tiene(
+        "planes.ver",
+        "planes.crear",
+        "planes.editar",
+        "planes.estado",
+      ),
       sub: "Gestión de planes",
       subIcono: "fa-list",
     },
