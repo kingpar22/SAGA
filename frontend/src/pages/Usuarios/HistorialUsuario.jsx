@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import "./HistorialUsuario.css";
 import { apiRequest } from "../../servicios/apiClient.js";
 
 const ETIQUETAS = {

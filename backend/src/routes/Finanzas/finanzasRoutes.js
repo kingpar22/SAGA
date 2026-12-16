@@ -12,6 +12,7 @@ const {
   postRegistrarPago,
   postReversarPago,
   getUltimosPagos,
+  getResumenDashboard,
 } = require("../../controllers/Finanzas/cobranzaController");
 
 const {
@@ -27,6 +28,13 @@ router.get(
   "/contexto",
   requerirPermiso("pagos.ver"),
   getContexto
+);
+
+// Resumen del dashboard financiero
+router.get(
+  "/resumen-dashboard",
+  requerirPermiso("pagos.ver"),
+  getResumenDashboard
 );
 
 // Estado de cuenta del cliente
@@ -74,4 +82,4 @@ router.post(
   postReversarPago
 );
 
-module.exports = router;
+module.exports = router;  

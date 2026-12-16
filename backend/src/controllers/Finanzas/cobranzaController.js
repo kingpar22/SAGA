@@ -132,7 +132,7 @@ async function getUltimosPagos(req, res) {
   }
 }
 
-const getResumenDashboard = async (req, res) => {
+async function getResumenDashboard(req, res) {
   try {
     const [[clientesStats]] = await pool.query(`
       SELECT
@@ -153,7 +153,7 @@ const getResumenDashboard = async (req, res) => {
     const [[ingresosHoy]] = await pool.query(`
       SELECT
         COUNT(*) AS pagos_hoy,
-        COALESCE(SUM(monto_total), 0) AS total_cobrado_hoy
+        COALESCE(SUM(total), 0) AS total_cobrado_hoy
       FROM pagos
       WHERE estado = 'CONFIRMADO'
         AND DATE(fecha_pago) = CURDATE()
@@ -187,8 +187,7 @@ const getResumenDashboard = async (req, res) => {
       mensaje: "Error interno al obtener resumen del panel",
     });
   }
-};
-
+}
 
 module.exports = {
   getContexto,
@@ -197,12 +196,4 @@ module.exports = {
   postReversarPago,
   getUltimosPagos,
   getResumenDashboard,
-};
-
-module.exports = {
-  getContexto,
-  getEstadoCuenta,
-  postRegistrarPago,
-  postReversarPago,
-  getUltimosPagos,
 };
