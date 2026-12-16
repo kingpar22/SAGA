@@ -1,4 +1,5 @@
-import { useState } from "react";
+/* eslint-disable react-hooks/set-state-in-effect */
+import { useEffect, useState } from "react";
 
 function formatearFecha(valor) {
   if (!valor) return "—";
@@ -36,6 +37,12 @@ export default function ModalDetalleCliente({
 }) {
   const [pestana, setPestana] = useState(pestanaInicial);
   const [clavesVisibles, setClavesVisibles] = useState({});
+
+  useEffect(() => {
+    if (abierto) {
+      setPestana(pestanaInicial);
+    }
+  }, [abierto, pestanaInicial, cliente?.id]);
 
   if (!abierto || !cliente) return null;
 

@@ -1376,3 +1376,39 @@
         grid-template-columns: 1fr;
     }
 }
+/* Asegurar scroll interno en modales con formulario o cuerpo largo */
+.saga-modal {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 32px);
+  overflow: hidden;
+}
+
+.saga-modal > .saga-modal-header,
+.saga-modal > form > .saga-modal-header {
+  flex: 0 0 auto;
+}
+
+.saga-modal > form {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.saga-modal .saga-modal-body,
+.clientes-modal .saga-modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+.saga-modal > .saga-modal-footer,
+.saga-modal > form > .saga-modal-footer {
+  flex: 0 0 auto;
+  background: #ffffff;
+  z-index: 2;
+}

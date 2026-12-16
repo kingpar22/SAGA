@@ -25,25 +25,6 @@ const SERVICIO_FORM_INICIAL = {
   observaciones: "",
 };
 
-const CREDENCIALES_FORM_INICIAL = {
-  router_mikrotik_id: "",
-  usuario: "",
-  username_pppoe: "",
-  password: "",
-  ip_remota: "",
-  ip_local: "",
-  caller_id: "",
-  comentario_mikrotik: "",
-  perfil_mikrotik: "",
-  estado_deseado: "ACTIVA",
-  servidor_xtream_id: "",
-  identificador_externo: "",
-  username: "",
-  conexiones_maximas: 1,
-  fecha_expiracion: "",
-  estado: "ACTIVA",
-};
-
 function Clientes() {
   const [clientes, setClientes] = useState([]);
   const [cargando, setCargando] = useState(true);
@@ -87,7 +68,6 @@ function Clientes() {
   const [servicioPaqueteActual, setServicioPaqueteActual] = useState(null);
   const [servicioTecnicoActual, setServicioTecnicoActual] = useState(null);
   const [servicioCredencialActual, setServicioCredencialActual] = useState(null);
-  const [credencialesForm, setCredencialesForm] = useState(CREDENCIALES_FORM_INICIAL);
 
   const usuario = useMemo(() => {
     try {
@@ -404,114 +384,9 @@ function Clientes() {
       setErrorModal("");
       await cargarCatalogosRed();
       setServicioCredencialActual(servicio);
-
-      const expStr = servicio.xtream?.fecha_expiracion
-        ? String(servicio.xtream.fecha_expiracion).slice(0, 16)
-        : "";
-      const esInternet = String(servicio.tipo_codigo || "").toUpperCase() === "INTERNET";
-      const usuarioActual = esInternet
-        ? servicio.pppoe?.username_pppoe || ""
-        : servicio.xtream?.username || "";
-
-      setCredencialesForm({
-        router_mikrotik_id:
-          servicio.pppoe?.router_mikrotik_id ?? servicio.si_router_mikrotik_id ?? "",
-        usuario: usuarioActual,
-        username_pppoe: servicio.pppoe?.username_pppoe || "",
-        password: "",
-        ip_remota: servicio.pppoe?.ip_remota || servicio.ip_asignada || "",
-        ip_local: servicio.pppoe?.ip_local || "",
-        caller_id: servicio.pppoe?.caller_id || "",
-        comentario_mikrotik: servicio.pppoe?.comentario_mikrotik || "",
-        perfil_mikrotik: servicio.pppoe?.perfil_mikrotik || servicio.perfil_red || "",
-        estado_deseado: servicio.pppoe?.estado_deseado || "ACTIVA",
-        servidor_xtream_id:
-          servicio.xtream?.servidor_xtream_id ?? servicio.stv_servidor_xtream_id ?? "",
-        identificador_externo: servicio.xtream?.identificador_externo || "",
-        username: servicio.xtream?.username || "",
-        conexiones_maximas: servicio.xtream?.conexiones_maximas ?? 1,
-        fecha_expiracion: expStr,
-        estado: servicio.xtream?.estado || "ACTIVA",
-      });
       setModal("credenciales");
     } catch (err) {
       setError(err.message);
-    }
-  };
-
-  const guardarCredenciales = async (e) => {
-    e.preventDefault();
-    if (!clienteActual?.id || !servicioCredencialActual?.id) return;
-
-    const codigoTipo = String(
-      servicioCredencialActual.tipo_servicio_codigo ||
-        servicioCredencialActual.tipo_codigo ||
-        ""
-    ).toUpperCase();
-    const esInternet = codigoTipo === "INTERNET";
-
-    const usuarioFinal = String(
-      credencialesForm.usuario ??
-        (esInternet
-          ? credencialesForm.username_pppoe
-          : credencialesForm.username) ??
-        ""
-    ).trim();
-
-    if (!usuarioFinal) {
-      setErrorModal(
-        esInternet ? "Indica el usuario PPPoE." : "Indica el usuario Xtream."
-      );
-      return;
-    }
-
-    try {
-      setGuardando(true);
-      setErrorModal("");
-
-      const payload = esInternet
-        ? {
-            router_mikrotik_id: credencialesForm.router_mikrotik_id
-              ? Number(credencialesForm.router_mikrotik_id)
-              : null,
-            username_pppoe: usuarioFinal,
-            password: credencialesForm.password || undefined,
-            ip_remota: credencialesForm.ip_remota,
-            ip_local: credencialesForm.ip_local,
-            caller_id: credencialesForm.caller_id,
-            comentario_mikrotik: credencialesForm.comentario_mikrotik,
-            perfil_mikrotik: credencialesForm.perfil_mikrotik,
-            estado_deseado: credencialesForm.estado_deseado,
-          }
-        : {
-            servidor_xtream_id: credencialesForm.servidor_xtream_id
-              ? Number(credencialesForm.servidor_xtream_id)
-              : null,
-            identificador_externo: credencialesForm.identificador_externo,
-            username: usuarioFinal,
-            password: credencialesForm.password || undefined,
-            conexiones_maximas: Number(credencialesForm.conexiones_maximas || 1),
-            fecha_expiracion: credencialesForm.fecha_expiracion || null,
-            estado: credencialesForm.estado,
-          };
-
-      const datos = await apiRequest(
-        `/clientes/${clienteActual.id}/servicios/${servicioCredencialActual.id}/credenciales`,
-        {
-          method: "PATCH",
-          body: JSON.stringify(payload),
-        }
-      );
-
-      setMensaje(datos.mensaje || "Credenciales guardadas correctamente");
-      await cargarServiciosCliente(clienteActual.id);
-      setServicioCredencialActual(null);
-      setPestanaDetalle("servicios");
-      setModal("ver");
-    } catch (err) {
-      setErrorModal(err.message || "No se pudieron guardar las credenciales");
-    } finally {
-      setGuardando(false);
     }
   };
 
@@ -1578,23 +1453,24 @@ function Clientes() {
         abierto={
           modal === "credenciales" && Boolean(clienteActual && servicioCredencialActual)
         }
-        onCerrar={() => {
+        cliente={clienteActual}
+        servicio={servicioCredencialActual}
+        catalogosRed={catalogosRed}
+        onClose={() => {
           setServicioCredencialActual(null);
           setPestanaDetalle("servicios");
           setModal("ver");
         }}
-        servicio={servicioCredencialActual}
-        formCredenciales={credencialesForm}
-        setFormCredenciales={setCredencialesForm}
-        routers={catalogosRed.routers || []}
-        guardando={guardando}
-        errorModal={errorModal}
-        onSubmit={guardarCredenciales}
+        onGuardado={async (msg) => {
+          setMensaje(msg || "Credenciales guardadas correctamente");
+          await cargarServiciosCliente(clienteActual.id);
+          await cargarClientes();
+        }}
       />
 
       {/* MODAL CONSULTA CON PESTAÑAS */}
       <ModalDetalleCliente
-        key={`${clienteActual?.id || "none"}-${pestanaDetalle}-${modal === "ver"}`}
+        key={`detalle-${clienteActual?.id || "none"}-${modal === "ver"}`}
         abierto={modal === "ver" && Boolean(clienteActual)}
         cliente={clienteActual}
         pestanaInicial={pestanaDetalle}
