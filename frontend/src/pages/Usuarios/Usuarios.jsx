@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import "./Usuarios.css";
-import HistorialUsuario from "./HistorialUsuario.jsx";
+import HistorialUsuario from "../../pages/Usuarios/HistorialUsuario.jsx";
 import { useUsuariosModales } from "./useUsuariosModales.js";
 import ModalFormUsuario from "../../componentes/Usuarios/ModalFormUsuario.jsx";
 import ModalVerUsuario from "../../componentes/Usuarios/ModalVerUsuario.jsx";
@@ -9,8 +9,8 @@ import ModalEstadoUsuario from "../../componentes/Usuarios/ModalEstadoUsuario.js
 import ModalAccesosEspeciales from "../../componentes/Usuarios/ModalAccesosEspeciales.jsx";
 import SagaAlert from "../../componentes/IU/SagaAlert.jsx";
 import SagaPagination from "../../componentes/IU/SagaPagination.jsx";
-import { usePermisos, esUsuarioSuperadmin } from "../../hooks/usePermisos.js";
-import { usePaginacion } from "../../hooks/usePaginacion.js";
+import { usePermisos, esUsuarioSuperadmin } from "../../hooks/comunes/usePermisos.js";
+import { usePaginacion } from "../../hooks/comunes/usePaginacion.js";
 import { apiRequest } from "../../servicios/apiClient.js";
 
 function formatearFecha(fecha) {

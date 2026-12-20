@@ -1,6 +1,6 @@
 /* eslint-disable react-hooks/set-state-in-effect */
 import { useCallback, useEffect, useState } from "react";
-import { apiRequest } from "../servicios/apiClient.js";
+import { apiRequest } from "../../servicios/apiClient.js";
 
 export function useFetchSaga(ruta, { inmediato = true, inicial = null } = {}) {
   const [data, setData] = useState(inicial);

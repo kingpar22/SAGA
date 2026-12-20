@@ -1,14 +1,14 @@
 /* eslint-disable react-hooks/set-state-in-effect */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { apiRequest } from "../../servicios/apiClient.js";
-import { usePermisos } from "../../hooks/usePermisos.js";
-import { usePaginacion } from "../../hooks/usePaginacion.js";
+import { usePermisos } from "../../hooks/comunes/usePermisos.js";
+import { usePaginacion } from "../../hooks/comunes/usePaginacion.js";
 import {
   extraerPaquetesActivosCliente,
   extraerTelefonoCliente,
   extraerUbicacionRealCliente,
   useFiltrosCobranza,
-} from "../../hooks/useFiltrosCobranza.js";
+} from "../../hooks/finanzas/useFiltrosCobranza.js";
 import ModalCobro from "../../componentes/Finanzas/ModalCobro.jsx";
 import ModalPromesa from "../../componentes/Finanzas/ModalPromesa.jsx";
 import {
