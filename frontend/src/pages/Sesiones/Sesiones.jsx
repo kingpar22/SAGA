@@ -1,6 +1,5 @@
 /* eslint-disable react-hooks/set-state-in-effect */
 /* eslint-disable react-hooks/use-memo */
-/* eslint-disable react-hooks/purity */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { io } from 'socket.io-client';
 import { API_URL } from '../../servicios/api.js';
@@ -39,7 +38,9 @@ function modelo(s) {
   const android = ua.match(/Android[^;)]*;\s*([^;)]+?)\s*(?:Build\/|\))/i);
   if (android) {
     const candidate = android[1].replace(/^(?:[a-z]{2}(?:-[A-Z]{2})?;\s*)+/, '').trim();
-    if (candidate && !/^(?:wv|Mobile|Linux|Android|K|U)$/i.test(candidate) && candidate.length < 65) return candidate;
+    if (candidate && !/^(?:wv|Mobile|Linux|Android|K|U)$/i.test(candidate) && candidate.length < 65) {
+      return candidate;
+    }
   }
   if (/iPhone/i.test(ua)) return 'iPhone';
   if (/iPad/i.test(ua)) return 'iPad';
@@ -92,28 +93,20 @@ export default function Sesiones() {
   const [editando, setEditando] = useState(null);
   const [nombre, setNombre] = useState('');
   const [errorNombre, setErrorNombre] = useState('');
-  const [now, setNow] = useState(Date.now());
-
-  // eslint-disable-next-line no-unused-vars
-  const me = useMemo(() => {
-    try {
-      return JSON.parse(sessionStorage.getItem('saga_usuario') || '{}');
-    } catch {
-      return {};
-    }
-  }, []);
+  const [now, setNow] = useState(() => Date.now());
 
   const currentSid = useMemo(sesionActual, []);
 
   const request = useCallback(async (path, opts = {}) => {
+    const token = sessionStorage.getItem('saga_token');
     const r = await fetch(`${API_URL}/sesiones${path}`, {
       ...opts,
       headers: {
-        Authorization: `Bearer ${sessionStorage.getItem('saga_token')}`,
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...opts.headers,
       },
     });
-    const d = await r.json();
+    const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(d.mensaje || 'Error al consultar sesiones');
     return d;
   }, []);
@@ -122,7 +115,7 @@ export default function Sesiones() {
     try {
       if (!silent) setLoading(true);
       const d = await request('/');
-      setRows(d.sesiones || []);
+      setRows(Array.isArray(d.sesiones) ? d.sesiones : []);
       setNow(Date.now());
       setError('');
     } catch (e) {
@@ -134,22 +127,47 @@ export default function Sesiones() {
 
   useEffect(() => {
     load();
-    const interval = setInterval(() => load(true), 15000);
+    const interval = window.setInterval(() => load(true), 15000);
+    const tick = window.setInterval(() => setNow(Date.now()), 5000);
     const token = sessionStorage.getItem('saga_token');
-    if (!token) return () => clearInterval(interval);
-    const socket = io(API_URL.replace(/\/api\/?$/, ''), {
-      auth: { token },
-      transports: ['websocket', 'polling'],
-    });
-    socket.on('saga:sesiones-actualizadas', () => load(true));
     const onFocus = () => load(true);
     window.addEventListener('focus', onFocus);
+
+    if (!token) {
+      return () => {
+        window.clearInterval(interval);
+        window.clearInterval(tick);
+        window.removeEventListener('focus', onFocus);
+      };
+    }
+
+    const socket = io(API_URL.replace(/\/api\/?$/, ''), {
+      auth: { token },
+      transports: ['polling', 'websocket'],
+    });
+    socket.on('connect_error', () => {});
+    socket.on('saga:sesiones-actualizadas', () => load(true));
+
     return () => {
-      clearInterval(interval);
-      socket.disconnect();
+      window.clearInterval(interval);
+      window.clearInterval(tick);
       window.removeEventListener('focus', onFocus);
+      socket?.removeAllListeners?.();
+      socket?.disconnect?.();
     };
   }, [load]);
+
+  useEffect(() => {
+    if (!selected && !editando && !confirmacion) return;
+    const onKeyDown = (e) => {
+      if (e.key !== 'Escape' || busy) return;
+      if (confirmacion) setConfirmacion(null);
+      else if (editando) setEditando(null);
+      else if (selected) setSelected(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selected, editando, confirmacion, busy]);
 
   const guardarNombre = async () => {
     if (!editando || busy) return;
@@ -162,6 +180,7 @@ export default function Sesiones() {
       setBusy(true);
       setErrorNombre('');
       setError('');
+      setMessage('');
       await request(`/${editando.id}/nombre`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -219,10 +238,10 @@ export default function Sesiones() {
     return Object.values(result);
   }, [visible]);
 
-  // Permite revocar sesiones activas de otros usuarios o de tu mismo usuario excepto tu sesión actual
   const isOwnCurrentSession = (s) => Boolean(currentSid && s.sesion_id === currentSid);
   const canRevoke = (s) => isActive(s) && !isOwnCurrentSession(s) && !s.es_superadmin;
-  const countActive = (userId) => rows.filter((s) => Number(s.usuario_id) === Number(userId) && isActive(s) && !isOwnCurrentSession(s)).length;
+  const countActive = (userId) =>
+    rows.filter((s) => Number(s.usuario_id) === Number(userId) && isActive(s) && !isOwnCurrentSession(s)).length;
 
   const ejecutarRevocacion = async () => {
     if (!confirmacion || busy) return;
@@ -230,6 +249,7 @@ export default function Sesiones() {
     try {
       setBusy(true);
       setError('');
+      setMessage('');
       const d = await request(
         todas ? `/usuario/${s.usuario_id}/revocar-todas` : `/${s.id}/revocar`,
         { method: 'PATCH' }
@@ -302,7 +322,15 @@ export default function Sesiones() {
           <h1>Control de sesiones</h1>
           <p>Dispositivos conectados y accesos de SAGA</p>
         </div>
-        <button type="button" className="sd-refresh" disabled={loading} onClick={() => load()}>
+        <button
+          type="button"
+          className="sd-refresh"
+          disabled={loading}
+          onClick={() => {
+            setMessage('');
+            load();
+          }}
+        >
           ↻ Actualizar
         </button>
       </header>
@@ -318,10 +346,24 @@ export default function Sesiones() {
 
       <div className="sd-toolbar">
         <div className="sd-tabs">
-          <button className={view === 'dispositivos' ? 'on' : ''} onClick={() => setView('dispositivos')}>
+          <button
+            type="button"
+            className={view === 'dispositivos' ? 'on' : ''}
+            onClick={() => {
+              setMessage('');
+              setView('dispositivos');
+            }}
+          >
             ▣ Dispositivos
           </button>
-          <button className={view === 'tabla' ? 'on' : ''} onClick={() => setView('tabla')}>
+          <button
+            type="button"
+            className={view === 'tabla' ? 'on' : ''}
+            onClick={() => {
+              setMessage('');
+              setView('tabla');
+            }}
+          >
             ☷ Tabla general
           </button>
         </div>
@@ -332,7 +374,14 @@ export default function Sesiones() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
-          <select aria-label="Filtrar sesiones" value={filter} onChange={(e) => setFilter(e.target.value)}>
+          <select
+            aria-label="Filtrar sesiones"
+            value={filter}
+            onChange={(e) => {
+              setMessage('');
+              setFilter(e.target.value);
+            }}
+          >
             <option value="activas">Activas</option>
             <option value="historial">Revocadas y expiradas</option>
             <option value="todas">Todas</option>
@@ -411,7 +460,7 @@ export default function Sesiones() {
                     {isActive(s) ? 'Activa' : s.revocado_at ? 'Revocada' : 'Expirada'}
                   </td>
                   <td>
-                    <button className="sd-detail-button" onClick={() => setSelected(s)}>
+                    <button type="button" className="sd-detail-button" onClick={() => setSelected(s)}>
                       Ver detalles
                     </button>
                   </td>

@@ -1,5 +1,6 @@
+/* eslint-disable no-undef */
 /* eslint-disable react-hooks/set-state-in-effect */
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { apiRequest } from "../../servicios/apiClient.js";
 import ModalRevocarAcceso from "./ModalRevocarAcceso.jsx";
 
@@ -17,6 +18,8 @@ const DURACIONES_RAPIDAS = [
   { valor: "30", unidad: "minutos", texto: "30 min" },
   { valor: "1", unidad: "horas", texto: "1 hora" },
 ];
+
+const UNIDADES_MINUTOS = { minutos: 1, horas: 60, dias: 1440 };
 
 function fechaLocalInput(fecha) {
   const p = (n) => String(n).padStart(2, "0");
@@ -36,6 +39,18 @@ function claseEstadoAcceso(estado) {
     default:
       return "";
   }
+}
+
+function resolverEstadoAcceso(acceso, ahoraMs) {
+  if (acceso.estado_acceso === "REVOCADO") return "REVOCADO";
+  if (
+    acceso.tipo_acceso === "TEMPORAL" &&
+    acceso.fecha_fin &&
+    new Date(acceso.fecha_fin).getTime() <= ahoraMs
+  ) {
+    return "EXPIRADO";
+  }
+  return acceso.estado_acceso;
 }
 
 export default function ModalAccesosEspeciales({
@@ -61,14 +76,14 @@ export default function ModalAccesosEspeciales({
   const [unidadAcceso, setUnidadAcceso] = useState("minutos");
   const [fechaExacta, setFechaExacta] = useState(false);
   const [periodoExacto, setPeriodoExacto] = useState("PM");
-  const [marcaTiempo, setMarcaTiempo] = useState(() => Date.now());
+  const [reloj, setReloj] = useState(() => Date.now());
 
   const [accesoRevocar, setAccesoRevocar] = useState(null);
   const [modalRevocarAbierto, setModalRevocarAbierto] = useState(false);
   const [errorRevocacion, setErrorRevocacion] = useState("");
   const [revocandoAcceso, setRevocandoAcceso] = useState(false);
 
-  const cargarHistorial = async (usuarioId, { silencioso = false } = {}) => {
+  const cargarHistorial = useCallback(async (usuarioId, { silencioso = false } = {}) => {
     if (!usuarioId) return;
     try {
       if (!silencioso) {
@@ -76,8 +91,8 @@ export default function ModalAccesosEspeciales({
         setErrorAccesos("");
       }
       const datos = await apiRequest(`/usuarios/${usuarioId}/permisos-especiales`);
-      setAccesosEspeciales(datos.permisos || []);
-      setMarcaTiempo(Date.now());
+      setAccesosEspeciales(Array.isArray(datos.permisos) ? datos.permisos : []);
+      setReloj(Date.now());
     } catch (error) {
       if (!silencioso) {
         setErrorAccesos(error.message || "No se pudieron obtener los accesos especiales");
@@ -89,20 +104,28 @@ export default function ModalAccesosEspeciales({
         setCargandoAccesos(false);
       }
     }
-  };
+  }, []);
 
-  const cargarCatalogo = async () => {
+  const cargarCatalogo = useCallback(async () => {
     if (!puedeOtorgar || esSuperadmin) return;
     try {
       setCargandoCatalogo(true);
       const datos = await apiRequest("/usuarios/permisos-especiales/catalogo");
-      setCatalogoPermisos(datos.permisos || []);
+      setCatalogoPermisos(Array.isArray(datos.permisos) ? datos.permisos : []);
     } catch (error) {
       setErrorAccesos(error.message || "No se pudo obtener el catálogo de permisos");
     } finally {
       setCargandoCatalogo(false);
     }
-  };
+  }, [puedeOtorgar, esSuperadmin]);
+
+  const resetearFormulario = useCallback(() => {
+    setFechaExacta(false);
+    setPeriodoExacto("PM");
+    setDuracionAcceso("15");
+    setUnidadAcceso("minutos");
+    setFormularioAcceso(FORMULARIO_INICIAL);
+  }, []);
 
   useEffect(() => {
     if (!abierto || !usuario?.id) return;
@@ -110,11 +133,7 @@ export default function ModalAccesosEspeciales({
     setCatalogoPermisos([]);
     setErrorAccesos("");
     setMostrarFormularioAcceso(false);
-    setFechaExacta(false);
-    setPeriodoExacto("PM");
-    setDuracionAcceso("15");
-    setUnidadAcceso("minutos");
-    setFormularioAcceso(FORMULARIO_INICIAL);
+    resetearFormulario();
     setAccesoRevocar(null);
     setModalRevocarAbierto(false);
     setErrorRevocacion("");
@@ -123,13 +142,13 @@ export default function ModalAccesosEspeciales({
     if (puedeOtorgar && !esSuperadmin) {
       cargarCatalogo();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [abierto, usuario?.id, puedeOtorgar, esSuperadmin]);
+  }, [abierto, usuario?.id, puedeOtorgar, esSuperadmin, cargarHistorial, cargarCatalogo, resetearFormulario]);
 
   useEffect(() => {
     if (!abierto || !usuario?.id) return;
     const usuarioId = usuario.id;
-    const intervalo = window.setInterval(() => {
+    const tickReloj = window.setInterval(() => setReloj(Date.now()), 1000);
+    const intervaloSync = window.setInterval(() => {
       cargarHistorial(usuarioId, { silencioso: true });
     }, 5000);
     const alVolver = () => {
@@ -139,32 +158,20 @@ export default function ModalAccesosEspeciales({
     };
     document.addEventListener("visibilitychange", alVolver);
     return () => {
-      window.clearInterval(intervalo);
+      window.clearInterval(tickReloj);
+      window.clearInterval(intervaloSync);
       document.removeEventListener("visibilitychange", alVolver);
     };
-  }, [abierto, usuario?.id]);
+  }, [abierto, usuario?.id, cargarHistorial]);
 
   const minutosDuracion =
-    Number(duracionAcceso) *
-    ({ minutos: 1, horas: 60, dias: 1440 }[unidadAcceso] || 1);
+    Number(duracionAcceso) * (UNIDADES_MINUTOS[unidadAcceso] || 1);
 
   const duracionValida =
     Number.isFinite(minutosDuracion) &&
     Number.isInteger(Number(duracionAcceso)) &&
     Number(duracionAcceso) > 0 &&
     Number(duracionAcceso) <= 365;
-
-  const obtenerEstadoAcceso = (acceso) => {
-    if (acceso.estado_acceso === "REVOCADO") return "REVOCADO";
-    if (
-      acceso.tipo_acceso === "TEMPORAL" &&
-      acceso.fecha_fin &&
-      new Date(acceso.fecha_fin).getTime() <= marcaTiempo
-    ) {
-      return "EXPIRADO";
-    }
-    return acceso.estado_acceso;
-  };
 
   const permisosDisponibles = useMemo(() => {
     const ocupados = new Set(
@@ -179,14 +186,32 @@ export default function ModalAccesosEspeciales({
 
   if (!abierto || !usuario) return null;
 
+  const bloqueado = guardandoAcceso || revocandoAcceso;
+
   const manejarCambioAcceso = (e) => {
     const { name, value } = e.target;
-    setFormularioAcceso((actual) => {
-      if (name === "tipo" && value === "PERMANENTE") {
-        return { ...actual, tipo: value, fecha_fin: "" };
+    setFormularioAcceso((actual) =>
+      name === "tipo" && value === "PERMANENTE"
+        ? { ...actual, tipo: value, fecha_fin: "" }
+        : { ...actual, [name]: value }
+    );
+  };
+
+  const alternarFechaExacta = () => {
+    setFechaExacta((actual) => {
+      const siguiente = !actual;
+      if (siguiente && !formularioAcceso.fecha_fin) {
+        const sugerida = fechaLocalInput(new Date(Date.now() + 60 * 60000));
+        const hora24 = Number(sugerida.slice(11, 13));
+        setPeriodoExacto(hora24 >= 12 ? "PM" : "AM");
+        setFormularioAcceso((prev) => ({ ...prev, fecha_fin: sugerida }));
       }
-      return { ...actual, [name]: value };
+      return siguiente;
     });
+  };
+
+  const actualizarParteFechaFin = (nuevaFechaStr) => {
+    setFormularioAcceso((actual) => ({ ...actual, fecha_fin: nuevaFechaStr }));
   };
 
   const otorgarAccesoEspecial = async (e) => {
@@ -201,15 +226,18 @@ export default function ModalAccesosEspeciales({
       setErrorAccesos("Debes indicar el motivo del acceso especial");
       return;
     }
+
+    const finExactaMs = formularioAcceso.fecha_fin
+      ? new Date(formularioAcceso.fecha_fin).getTime()
+      : NaN;
+
     if (
       formularioAcceso.tipo === "TEMPORAL" &&
       (fechaExacta
-        ? !formularioAcceso.fecha_fin ||
-          !Number.isFinite(new Date(formularioAcceso.fecha_fin).getTime()) ||
-          new Date(formularioAcceso.fecha_fin).getTime() <= Date.now()
+        ? !Number.isFinite(finExactaMs) || finExactaMs <= Date.now()
         : !duracionValida)
     ) {
-      setErrorAccesos("Selecciona una duración válida o una fecha de finalización");
+      setErrorAccesos("Selecciona una duración válida o una fecha de finalización futura");
       return;
     }
 
@@ -241,12 +269,10 @@ export default function ModalAccesosEspeciales({
         }
       );
 
-      setFormularioAcceso(FORMULARIO_INICIAL);
+      resetearFormulario();
       setMostrarFormularioAcceso(false);
-      setFechaExacta(false);
-      setPeriodoExacto("PM");
       await cargarHistorial(usuario.id);
-      onAviso?.(datos.mensaje || "Acceso especial otorgado correctamente");
+      onAviso?.(datos.mensaje || "Acceso especial otorgado correctamente", "exito");
     } catch (error) {
       setErrorAccesos(error.message || "No se pudo otorgar el acceso especial");
     } finally {
@@ -269,7 +295,7 @@ export default function ModalAccesosEspeciales({
       setModalRevocarAbierto(false);
       setAccesoRevocar(null);
       await cargarHistorial(usuario.id);
-      onAviso?.(datos.mensaje || "Acceso especial revocado correctamente");
+      onAviso?.(datos.mensaje || "Acceso especial revocado correctamente", "exito");
     } catch (error) {
       setErrorRevocacion(error.message || "No se pudo revocar el acceso especial");
     } finally {
@@ -277,17 +303,23 @@ export default function ModalAccesosEspeciales({
     }
   };
 
+  const fechaFinBase = formularioAcceso.fecha_fin || fechaLocalInput(new Date(reloj + 3600000));
+  const diaParte = fechaFinBase.slice(0, 10);
+  const hora24Parte = Number(fechaFinBase.slice(11, 13) || "12");
+  const minutoParte = fechaFinBase.slice(14, 16) || "00";
+  const hora12Parte = String(hora24Parte % 12 || 12);
+
   return (
     <>
       <div
         className="usuario-modal-overlay saga-modal-overlay"
         onMouseDown={(e) => {
-          if (e.target === e.currentTarget && !guardandoAcceso && !revocandoAcceso) {
+          if (e.target === e.currentTarget && !bloqueado) {
             onCerrar?.();
           }
         }}
       >
-        <div className="modal-accesos-especiales">
+        <div className="modal-accesos-especiales" role="dialog" aria-modal="true">
           <div className="usuario-modal-header">
             <div>
               <h2>🛡️ Accesos especiales</h2>
@@ -299,7 +331,7 @@ export default function ModalAccesosEspeciales({
               type="button"
               className="usuario-modal-cerrar saga-btn-close"
               onClick={() => onCerrar?.()}
-              disabled={guardandoAcceso || revocandoAcceso}
+              disabled={bloqueado}
             >
               ×
             </button>
@@ -334,11 +366,7 @@ export default function ModalAccesosEspeciales({
                 onClick={() => {
                   setErrorAccesos("");
                   if (!mostrarFormularioAcceso) {
-                    setFechaExacta(false);
-                    setPeriodoExacto("PM");
-                    setDuracionAcceso("15");
-                    setUnidadAcceso("minutos");
-                    setFormularioAcceso(FORMULARIO_INICIAL);
+                    resetearFormulario();
                   }
                   setMostrarFormularioAcceso((actual) => !actual);
                 }}
@@ -454,7 +482,7 @@ export default function ModalAccesosEspeciales({
                     <button
                       type="button"
                       className="saga-duracion-avanzada"
-                      onClick={() => setFechaExacta((actual) => !actual)}
+                      onClick={alternarFechaExacta}
                     >
                       {fechaExacta
                         ? "Ocultar fecha exacta"
@@ -470,14 +498,11 @@ export default function ModalAccesosEspeciales({
                             <input
                               id="fecha_fin_dia"
                               type="date"
-                              value={(formularioAcceso.fecha_fin || "").slice(0, 10)}
+                              value={diaParte}
                               onChange={(e) =>
-                                setFormularioAcceso((actual) => ({
-                                  ...actual,
-                                  fecha_fin: `${e.target.value}T${
-                                    (actual.fecha_fin || "").slice(11, 16) || "12:00"
-                                  }`,
-                                }))
+                                actualizarParteFechaFin(
+                                  `${e.target.value}T${String(hora24Parte).padStart(2, "0")}:${minutoParte}`
+                                )
                               }
                               disabled={guardandoAcceso}
                               required
@@ -488,25 +513,15 @@ export default function ModalAccesosEspeciales({
                             <label htmlFor="fecha_fin_hora">Hora</label>
                             <select
                               id="fecha_fin_hora"
-                              value={String(
-                                Number((formularioAcceso.fecha_fin || "").slice(11, 13) || "12") %
-                                  12 || 12
-                              )}
-                              onChange={(e) =>
-                                setFormularioAcceso((actual) => {
-                                  const hora24 =
-                                    (Number(e.target.value) % 12) +
-                                    (periodoExacto === "PM" ? 12 : 0);
-                                  return {
-                                    ...actual,
-                                    fecha_fin: `${(actual.fecha_fin || "").slice(0, 10)}T${String(
-                                      hora24
-                                    ).padStart(2, "0")}:${
-                                      (actual.fecha_fin || "").slice(14, 16) || "00"
-                                    }`,
-                                  };
-                                })
-                              }
+                              value={hora12Parte}
+                              onChange={(e) => {
+                                const hora24 =
+                                  (Number(e.target.value) % 12) +
+                                  (periodoExacto === "PM" ? 12 : 0);
+                                actualizarParteFechaFin(
+                                  `${diaParte}T${String(hora24).padStart(2, "0")}:${minutoParte}`
+                                );
+                              }}
                               disabled={guardandoAcceso}
                             >
                               {Array.from({ length: 12 }, (_, i) => i + 1).map((h) => (
@@ -521,14 +536,11 @@ export default function ModalAccesosEspeciales({
                             <label htmlFor="fecha_fin_minuto">Minutos</label>
                             <select
                               id="fecha_fin_minuto"
-                              value={(formularioAcceso.fecha_fin || "").slice(14, 16) || "00"}
+                              value={minutoParte}
                               onChange={(e) =>
-                                setFormularioAcceso((actual) => ({
-                                  ...actual,
-                                  fecha_fin: `${(actual.fecha_fin || "").slice(0, 10)}T${
-                                    (actual.fecha_fin || "").slice(11, 13) || "12"
-                                  }:${e.target.value}`,
-                                }))
+                                actualizarParteFechaFin(
+                                  `${diaParte}T${String(hora24Parte).padStart(2, "0")}:${e.target.value}`
+                                )
                               }
                               disabled={guardandoAcceso}
                             >
@@ -550,19 +562,11 @@ export default function ModalAccesosEspeciales({
                               onChange={(e) => {
                                 const nuevoPeriodo = e.target.value;
                                 setPeriodoExacto(nuevoPeriodo);
-                                setFormularioAcceso((actual) => {
-                                  const hora12 =
-                                    Number((actual.fecha_fin || "").slice(11, 13) || "12") % 12;
-                                  const hora24 = hora12 + (nuevoPeriodo === "PM" ? 12 : 0);
-                                  return {
-                                    ...actual,
-                                    fecha_fin: `${(actual.fecha_fin || "").slice(0, 10)}T${String(
-                                      hora24
-                                    ).padStart(2, "0")}:${
-                                      (actual.fecha_fin || "").slice(14, 16) || "00"
-                                    }`,
-                                  };
-                                });
+                                const hora12 = hora24Parte % 12;
+                                const hora24 = hora12 + (nuevoPeriodo === "PM" ? 12 : 0);
+                                actualizarParteFechaFin(
+                                  `${diaParte}T${String(hora24).padStart(2, "0")}:${minutoParte}`
+                                );
                               }}
                               disabled={guardandoAcceso}
                             >
@@ -601,7 +605,7 @@ export default function ModalAccesosEspeciales({
                   onClick={() => {
                     setMostrarFormularioAcceso(false);
                     setErrorAccesos("");
-                    setFormularioAcceso(FORMULARIO_INICIAL);
+                    resetearFormulario();
                   }}
                   disabled={guardandoAcceso}
                 >
@@ -613,7 +617,11 @@ export default function ModalAccesosEspeciales({
                   disabled={
                     guardandoAcceso ||
                     !formularioAcceso.permiso_id ||
-                    formularioAcceso.motivo.trim().length < 3
+                    formularioAcceso.motivo.trim().length < 3 ||
+                    (formularioAcceso.tipo === "TEMPORAL" &&
+                      (fechaExacta
+                        ? !Number.isFinite(finExactaMs) || finExactaMs <= reloj
+                        : !duracionValida))
                   }
                 >
                   {guardandoAcceso ? "Otorgando..." : "Otorgar acceso"}
@@ -645,7 +653,7 @@ export default function ModalAccesosEspeciales({
           ) : (
             <div className="accesos-lista">
               {accesosEspeciales.map((acceso) => {
-                const estadoActual = obtenerEstadoAcceso(acceso);
+                const estadoActual = resolverEstadoAcceso(acceso, reloj);
                 return (
                   <article key={acceso.id} className="acceso-item">
                     <div className="acceso-item-header">
@@ -733,7 +741,7 @@ export default function ModalAccesosEspeciales({
               type="button"
               className="btn-cancelar saga-btn saga-btn-secondary"
               onClick={() => onCerrar?.()}
-              disabled={guardandoAcceso || revocandoAcceso}
+              disabled={bloqueado}
             >
               Cerrar
             </button>

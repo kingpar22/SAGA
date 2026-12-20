@@ -1,7 +1,7 @@
 /* eslint-disable react-hooks/set-state-in-effect */
 import { useEffect, useState } from "react";
 import { apiRequest } from "../../servicios/apiClient.js";
-import { useFormSaga } from "../../hooks/useFormSaga.js";
+import { useFormSaga } from "../../hooks/comunes/useFormSaga.js";
 import {
   validarEmail,
   validarLongitud,

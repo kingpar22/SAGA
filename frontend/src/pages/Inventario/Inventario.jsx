@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { apiRequest } from "../../servicios/apiClient.js";
-import { usePermisos } from "../../hooks/usePermisos.js";
-import { useFormSaga } from "../../hooks/useFormSaga.js";
+import { usePermisos } from "../../hooks/comunes/usePermisos.js";
+import { useFormSaga } from "../../hooks/comunes/useFormSaga.js";
 import {
   validarCodigo,
   validarEnteroNoNegativo,

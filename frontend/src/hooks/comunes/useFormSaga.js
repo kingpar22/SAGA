@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { ejecutarValidacion } from "../utils/validadores.js";
+import { ejecutarValidacion } from "../../utils/validadores.js";
 
 export function useFormSaga(valoresIniciales) {
   const [valores, setValores] = useState(valoresIniciales);
